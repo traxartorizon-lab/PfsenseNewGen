@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+*.iso
+*.img
+*.gz
+*.pem
+*.key
+*.pfx
+coverage/
+artifacts/

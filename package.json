@@ -1,0 +1,12 @@
+{
+  "name": "pfsense-ligth-policy-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dependency-free, simulation-only block-first policy prototype for a future native pfSense package",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node cli.mjs config/lab.json fixtures/suspicions.jsonl"
+  },
+  "engines": { "node": "^24.23.0 || ^26.14.0" }
+}

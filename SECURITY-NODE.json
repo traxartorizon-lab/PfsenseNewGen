@@ -1,0 +1,23 @@
+{
+  "reviewDate": "2026-12-06",
+  "scope": "Somente o simulador de desenvolvimento; Node.js não foi escolhido como runtime do futuro pacote pfSense.",
+  "thirdPartyDependencies": [],
+  "supportedDevelopmentBaselines": ["Node.js 24.23.0 LTS ou correção posterior da linha 24", "Node.js 26.14.0 LTS ou correção posterior da linha 26"],
+  "bundledOfflineTestRunner": "24.22.3",
+  "bundledRunnerNotes": "Contém correções publicadas em 11/11/2026. Usado apenas em simulação local com dados sintéticos e sem listeners, chamadas de API, shell, downloads ou aplicação de regras. Não é a versão mais recente e não está aprovado para produção.",
+  "upcomingAdvisory": {
+    "announced": "2026-12-02",
+    "plannedRelease": "2026-12-09",
+    "highestSeverity": "HIGH",
+    "affectedReleaseLines": [22, 24, 26],
+    "statusAtReview": "Correções anunciadas, ainda não publicadas; IDs e detalhes não informados no anúncio. Não tratar as versões atuais como livres dessas falhas.",
+    "action": "Revisar o boletim e os patches quando publicados antes de habilitar qualquer serviço ou implantação dependente de Node.js.",
+    "source": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases"
+  },
+  "productionApproved": false,
+  "sources": [
+    "https://nodejs.org/en/blog/release/v24.23.0",
+    "https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/",
+    "https://nodejs.org/en/about/previous-releases"
+  ]
+}

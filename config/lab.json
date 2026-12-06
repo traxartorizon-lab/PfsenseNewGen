@@ -1,0 +1,36 @@
+{
+  "mode": "simulate",
+  "profile": {
+    "cpuClass": "Celeron (exact model pending)",
+    "ramGiB": 8,
+    "wanMbps": 100,
+    "localLlm": false,
+    "remoteAiRequiredForBlocking": false
+  },
+  "lanCidrs": ["192.168.10.0/24", "fd42:10::/64"],
+  "internalInterfaces": ["lan"],
+  "wanInterfaces": ["wan"],
+  "protectedIps": ["192.168.10.1", "fd42:10::1"],
+  "ttlSeconds": { "suspected": 900, "high": 3600, "critical": 14400 },
+  "maxEpisodeSeconds": 14400,
+  "maxEventAgeSeconds": 120,
+  "futureSkewSeconds": 10,
+  "maxEventBytes": 8192,
+  "maxActiveBlocks": 1024,
+  "maxNewBlocksPerMinute": 60,
+  "maxRememberedEvents": 4096,
+  "maxAssetBindings": 2048,
+  "collectors": {
+    "suricata-lab": ["external_attack", "suspicious_destination", "lan_compromise"],
+    "endpoint-lab": ["lan_compromise"],
+    "flow-lab": ["suspicious_destination"]
+  },
+  "assetBindings": [
+    { "ip": "192.168.10.20", "assetId": "lab-pc-20", "bindingId": "lease-v1", "generation": 1, "validUntil": "2027-01-01T00:00:00Z" },
+    { "ip": "fd42:10::20", "assetId": "lab-pc-20", "bindingId": "nd-v1", "generation": 1, "validUntil": "2027-01-01T00:00:00Z" }
+  ],
+  "recovery": {
+    "firewallDns": ["192.168.10.1", "fd42:10::1"],
+    "remediationHttps": ["192.168.10.5"]
+  }
+}

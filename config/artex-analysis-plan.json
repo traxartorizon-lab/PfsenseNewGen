@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "integrationStatus": "planned_not_connected",
+  "purpose": "Integrar ARTEX para análise de logs, correlação de contexto e avaliação de possíveis ataques que possa alimentar decisões automáticas de contenção.",
+  "sourceReference": {
+    "snapshot": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
+    "url": "https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9",
+    "sourceImported": false,
+    "sourceSecurityAuditCompleted": false
+  },
+  "analysisRequirements": {
+    "inputs": ["normalized_events", "evidence_ids", "asset_context", "recent_activity", "active_containment"],
+    "outputs": ["classification", "referenced_evidence_ids", "suspected_actor_role", "recommended_policy_action", "uncertainty"],
+    "humanApprovalRequiredPerEvent": false,
+    "localPolicyValidationRequired": true,
+    "arbitraryTargetSelectionAllowed": false,
+    "agentToolsAllowed": [],
+    "shellAllowed": false,
+    "offensiveExecutionAllowed": false,
+    "directFirewallCredentialsAllowed": false
+  },
+  "resourceProfile": {
+    "ramGiB": 8,
+    "wanMbps": 100,
+    "largeLocalLlmPlanned": false,
+    "originalFullStackApproved": false,
+    "inferenceBackendCandidates": ["OpenAI API", "small local model after hardware validation"],
+    "fallback": "Existing deterministic block-first policies continue without ARTEX or the inference backend."
+  },
+  "notImplemented": ["ARTEX defensive adaptation", "actual ARTEX endpoint/client", "authenticated ingestion", "analysis result validation", "pfSense enforcement connector"],
+  "notes": "This file records design requirements only. It does not define or claim an existing ARTEX analysis mode, environment flag, API endpoint, or active integration."
+}

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-06",
+  "language": "pt-BR",
+  "scope": "Revisão datada de fontes primárias para o protótipo de política e o futuro pacote pfSense; não constitui inventário de uma instalação real nem auditoria de todos os CVEs.",
+  "productionApproved": false,
+  "zeroVulnerabilityGuarantee": false,
+  "researchMethod": "Leitura de páginas oficiais e texto de boletins. Nenhum clone, arquivo de release, binário, imagem Docker, amostra de malware ou instalador foi baixado ou executado.",
+  "selectedBaselines": {
+    "pfsense": {
+      "ce": "2.9.2",
+      "plus": "26.07.2",
+      "releaseDate": "2026-11-19",
+      "phpBundled": "8.5.13",
+      "nginxBundled": "1.30.7",
+      "notes": "Versões estáveis atuais verificadas na data desta revisão. A versão mais recente não prova ausência de falhas nem substitui conferência dos patches e componentes realmente instalados.",
+      "sources": [
+        "https://docs.netgate.com/pfsense/en/latest/releases/versions.html",
+        "https://docs.netgate.com/pfsense/en/latest/releases/26-07-2_2-9-2.html"
+      ]
+    },
+    "suricata": {
+      "upstreamStable": "8.0.8",
+      "releaseDate": "2026-10-29",
+      "upstreamSecurityFixesInRelease": 32,
+      "suricata7UpstreamEndOfLife": true,
+      "actualPfsensePackageVersion": null,
+      "notes": "A versão e os backports do pacote disponibilizado pelo repositório oficial do pfSense ainda precisam ser verificados. Não instalar pacotes genéricos de outro sistema para atingir um número de versão. O anúncio registra falhas sem CVE atribuído; o processo de revisão deve abranger avisos de segurança, além de IDs CVE.",
+      "sources": [
+        "https://suricata.io/download/",
+        "https://suricata.io/2026/10/29/suricata-8-0-8-released/"
+      ]
+    }
+  },
+  "verifiedAdvisories": [
+    {
+      "advisory": "pfSense-SA-26_22.webgui",
+      "cve": "CVE-2026-92182",
+      "published": "2026-09-15",
+      "updated": "2026-11-11",
+      "topic": "Falha de autorização de XMLRPC com autenticação remota, permitindo execução de métodos privilegiados.",
+      "affectedPfsense": "Plus <=26.07 e CE <=2.9.0, conforme boletim, sem considerar patches aplicados separadamente.",
+      "releaseContainingFix": { "ce": "2.9.1", "plus": "26.07.1" },
+      "developmentControl": "O executor futuro deve ter autorização específica e negar acesso sem privilégio explícito. Não usar XMLRPC genérico ou execução arbitrária de PHP como mecanismo de contenção.",
+      "source": "https://docs.netgate.com/downloads/pfSense-SA-26_22.webgui.asc"
+    },
+    {
+      "advisory": "pfSense-SA-26_36.openvpn",
+      "cve": "CVE-2026-111225",
+      "published": "2026-11-17",
+      "topic": "Injeção de comandos por CN de certificado na integração OpenVPN/DNS Resolver.",
+      "affectedPfsense": "Plus <=26.07 e CE <=2.9.0, conforme boletim, sem considerar patches aplicados separadamente.",
+      "releaseContainingFix": { "ce": "2.9.1", "plus": "26.07.1" },
+      "developmentControl": "Logs, nomes de ativos e dados de certificados são dados não confiáveis. Não interpolar esses valores em shell, comandos de sistema ou configurações.",
+      "source": "https://docs.netgate.com/downloads/pfSense-SA-26_36.openvpn.asc"
+    },
+    {
+      "advisory": "pfSense-SA-26_41.webgui",
+      "cve": "CVE-2026-111228",
+      "published": "2026-11-17",
+      "topic": "Injeção de configuração Unbound por CR/LF em parâmetro de timeout.",
+      "affectedPfsense": "Plus <=26.07 e CE <=2.9.0, conforme boletim, sem considerar patches aplicados separadamente.",
+      "releaseContainingFix": { "ce": "2.9.1", "plus": "26.07.1" },
+      "developmentControl": "Usar schemas com tipos e limites numéricos, enumerações de ações e IPs literais; nunca concatenar texto de evento ou resposta de IA em regras e configurações.",
+      "source": "https://docs.netgate.com/downloads/pfSense-SA-26_41.webgui.asc"
+    },
+    {
+      "advisory": "pfSense-SA-26_34.webgui",
+      "cve": null,
+      "published": "2026-11-17",
+      "topic": "Execução autenticada de comandos via hostname do cliente DHCPv4; o boletim consultado não informa ID CVE.",
+      "affectedPfsense": "Plus <=26.07 e CE <=2.9.0, conforme boletim, sem considerar patches aplicados separadamente.",
+      "releaseContainingFix": { "ce": "2.9.1", "plus": "26.07.1" },
+      "developmentControl": "Associação DHCP é evidência de contexto; hostname não define comando, IP de bloqueio ou identidade confiável por si só.",
+      "source": "https://docs.netgate.com/downloads/pfSense-SA-26_34.webgui.asc"
+    },
+    {
+      "advisory": "FreeBSD-SA-26:82.ipsec",
+      "cve": "CVE-2026-101318",
+      "published": "2026-11-17",
+      "topic": "Reutilização de contador/nonce de IPsec em transmissão concorrente, com risco para confidencialidade e integridade.",
+      "pfsenseFixVerifiedInReleaseNotes": { "ce": "2.9.1", "plus": "26.07.1" },
+      "developmentControl": "Usar a atualização oficial do pfSense e renovar as associações/chaves conforme o cenário. A camada de IA não corrige falhas criptográficas do kernel.",
+      "sources": [
+        "https://lists.freebsd.org/archives/freebsd-announce/2026-November/000351.html",
+        "https://docs.netgate.com/pfsense/en/latest/releases/26-07-1_2-9-1.html"
+      ]
+    },
+    {
+      "advisory": "FreeBSD-SA-26:102.socket",
+      "cve": "CVE-2026-127762",
+      "published": "2026-12-02",
+      "topic": "Escalada de privilégio local por corrida em listen(2) de sockets TCP.",
+      "freebsdCorrectedBranches": ["15.1-RELEASE-p8", "14.5-RELEASE-p5", "14.4-RELEASE-p14"],
+      "upstreamWorkaround": null,
+      "pfsenseApplicability": "Pendente: o boletim FreeBSD é confirmado, mas a aplicação do patch e a presença do código vulnerável na base específica do pfSense precisam ser verificadas. Não inferir vulnerabilidade ou correção apenas pelo número da versão FreeBSD.",
+      "developmentControl": "Não liberar o pacote nativo antes de revisar a base e os backports. Separação de privilégios não substitui um kernel corrigido.",
+      "source": "https://www.freebsd.org/security/advisories/FreeBSD-SA-26:102.socket.asc"
+    },
+    {
+      "advisory": "FreeBSD-SA-26:104.proc",
+      "cve": "CVE-2026-127763",
+      "published": "2026-12-02",
+      "topic": "Use-after-free em contador de geração de processo, com possível escalada local.",
+      "freebsdCorrectedBranches": ["15.1-RELEASE-p8", "14.5-RELEASE-p5", "14.4-RELEASE-p14"],
+      "upstreamWorkaround": null,
+      "pfsenseApplicability": "Pendente: confirmar presença do código e backport na base pfSense exata. O patch upstream depende também de FreeBSD-SA-26:101.setrlimit.",
+      "developmentControl": "Resolver aplicabilidade e correção antes de implantação nativa; não importar patches genéricos de FreeBSD diretamente no firewall.",
+      "source": "https://www.freebsd.org/security/advisories/FreeBSD-SA-26:104.proc.asc"
+    },
+    {
+      "advisory": "FreeBSD-SA-26:98.bsnmp",
+      "cve": "CVE-2026-127756",
+      "published": "2026-12-02",
+      "topic": "DoS remoto não autenticado em bsnmpd quando o módulo VACM está carregado.",
+      "freebsdCorrectedBranches": ["15.1-RELEASE-p8", "14.5-RELEASE-p5", "14.4-RELEASE-p14"],
+      "upstreamMitigation": "Não executar o serviço/módulo afetado ou restringir UDP 161 aos hosts de gerenciamento confiáveis até aplicar a correção pertinente.",
+      "pfsenseApplicability": "Pendente: verificar implementação SNMP, módulos ativos e backports da instalação real; não concluir que todo serviço SNMP do pfSense é afetado.",
+      "developmentControl": "O pacote de IA não precisa habilitar SNMP nem expor um listener de coleta na WAN.",
+      "source": "https://www.freebsd.org/security/advisories/FreeBSD-SA-26:98.bsnmp.asc"
+    }
+  ],
+  "nativeReleaseGates": [
+    "Revisar novamente os avisos oficiais no dia da compilação e da implantação; este registro fica desatualizado.",
+    "Inventariar edição, build, patches recomendados, kernel e pacotes efetivamente instalados.",
+    "Resolver a aplicabilidade dos avisos FreeBSD de 02/12/2026 e confirmar correções relevantes no build alvo.",
+    "Confirmar a versão corrigida e suportada de Suricata disponível para o pfSense; rever também advisories sem ID CVE.",
+    "Gerar inventário de componentes e versões; revisar dependências transitivas, scripts de build e artefatos antes de executá-los.",
+    "Verificar hashes e assinaturas em canal oficial; igualdade de hash entre espelhos não prova procedência ou ausência de malware.",
+    "Não incluir o executor ofensivo do ARTEX nem shells/ferramentas de pentest na versão defensiva nativa.",
+    "Separar serviço de análise sem privilégios do helper local com ações e tabelas permitidas; nunca executar comandos escolhidos pelo modelo.",
+    "Implementar ingestão autenticada, autorização por coletor, validação de evidências, limites de tamanho/frequência e proteção contra replay.",
+    "Implementar armazenamento seguro de segredos, logs sem credenciais, recuperação de estado, expiração e reconciliação de bloqueios após reinício.",
+    "Validar aplicação e reversão no pfSense/FreeBSD alvo antes de chamar uma ação de bloqueio aplicado.",
+    "Manter os recursos do IDS, fila e contexto limitados para preservar o encaminhamento do firewall em sobrecarga."
+  ],
+  "additionalSources": [
+    "https://docs.netgate.com/advisories/",
+    "https://www.freebsd.org/security/advisories/",
+    "https://docs.netgate.com/pfsense/en/latest/development/patches/recommended.html"
+  ]
+}

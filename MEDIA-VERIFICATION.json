@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "verifiedDate": "2026-12-06",
+  "verificationTimezone": "America/Sao_Paulo",
+  "status": "integrity_verified",
+  "mediaDescription": "Netgate Installer v1.2 RELEASE amd64 ISO, supplied by the user; no modification performed.",
+  "officialChecksum": {
+    "url": "https://www.netgate.com/hubfs/pfSense-plus-installer-checksums.txt",
+    "consultedDate": "2026-12-06",
+    "algorithm": "SHA-256",
+    "basename": "netgate-installer-v1.2-RELEASE-amd64.iso.gz",
+    "expectedSha256": "184514fe7df0d339362c1e33fa051c464577a450528759b343ade894c7c57955"
+  },
+  "compressedFile": {
+    "basename": "netgate-installer-v1.2-RELEASE-amd64.iso.gz",
+    "sizeBytes": 342781760,
+    "sha256": "184514fe7df0d339362c1e33fa051c464577a450528759b343ade894c7c57955",
+    "matchesOfficialChecksum": true
+  },
+  "streamedDecompressedContent": {
+    "sizeBytes": 1059239936,
+    "sha256": "f55dc289eeda16c9698db092c93b3f26a36fdacaadc4fab67876530bd3aeae96",
+    "method": "Read-only GZipStream decompression into a bounded memory buffer with incremental SHA-256; no decompressed file written.",
+    "maximumDecompressedBytes": 2147483648
+  },
+  "existingExtractedIso": {
+    "basename": "netgate-installer-v1.2-RELEASE-amd64.iso",
+    "sizeBytes": 1059239936,
+    "sha256": "f55dc289eeda16c9698db092c93b3f26a36fdacaadc4fab67876530bd3aeae96",
+    "matchesStreamedDecompressedContent": true
+  },
+  "verificationProperties": {
+    "compressedFileRecheckedAgainstOfficialChecksumBeforeDecompression": true,
+    "compressedFileReadHandleHeldDuringRecheckAndStreaming": true,
+    "mediaCopiedIntoProject": false,
+    "mediaMounted": false,
+    "mediaExecuted": false,
+    "mediaModified": false,
+    "privateSourceLocationRecorded": false,
+    "detachedSignatureVerified": false
+  },
+  "limits": [
+    "This result verifies byte integrity against the checksum published at the official HTTPS URL, not a detached signature.",
+    "Matching an official checksum is not a guarantee that the installer or its installed packages are free of vulnerabilities or malware.",
+    "Installer integrity does not establish the pfSense edition or software version that will be installed; that must be checked separately."
+  ]
+}

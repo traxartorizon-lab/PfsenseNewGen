@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; media-src 'none'; worker-src 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>pfSenseNewGen · Console NOC demonstrativa</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="model.js" defer></script>
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir para o painel</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação do console">
+      <a class="brand-mark" href="#main" aria-label="pfSenseNewGen, início">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3 31 10v16L18 33 5 26V10Z"/><path d="M12 23V13l12 10V13"/></svg>
+      </a>
+      <div class="sidebar-navigation">
+        <button class="nav-icon is-active" type="button" data-view="overview" aria-label="Visão geral" aria-pressed="true" title="Visão geral">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        </button>
+        <button class="nav-icon" type="button" data-view="incidents" aria-label="Incidentes" aria-pressed="false" title="Incidentes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 17H3Z"/><path d="M12 9v4m0 3v.2"/></svg>
+        </button>
+        <button class="nav-icon" type="button" data-view="analysis" aria-label="Contexto ARTEX" aria-pressed="false" title="Contexto ARTEX">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m6 0h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="4"/><path d="m10 12 1.5 1.5L14 10"/></svg>
+        </button>
+      </div>
+      <div class="sidebar-bottom" title="Demonstração inteiramente local"><span class="status-dot"></span><span>LOCAL</span></div>
+    </aside>
+
+    <main id="main" class="main-content">
+      <header class="topbar">
+        <div class="brand-wordmark"><strong>pfSense<span>NewGen</span></strong><span class="edition">LIGTH / NOC</span></div>
+        <div class="demo-badge"><span class="demo-dot"></span>Demonstração · dados sintéticos</div>
+        <div class="clock-block"><span id="simulationDate">06 DEZ 2026</span><strong id="simulationClock">12:06:00</strong><span>BRT · relógio simulado</span></div>
+      </header>
+
+      <section class="page-heading" aria-labelledby="pageTitle">
+        <div><p class="eyebrow">CENTRO DE OPERAÇÕES DE REDE</p><h1 id="pageTitle">Visão de defesa<span class="heading-dot">.</span></h1><p id="pageSubtitle" class="page-subtitle">Do sinal observado à contenção simulada, com contexto em cada etapa.</p><p class="admin-note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 13 4v4c0 3-5 6.5-5 6.5S3 11 3 8V4Z"/><path d="m5.5 8 1.5 1.5L10.5 6"/></svg>Console independente · administração original do pfSense preservada</p></div>
+        <div class="page-actions">
+          <button id="pauseButton" type="button" class="button button-primary" aria-pressed="false"><svg class="pause-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M6 4v10M12 4v10"/></svg><span id="pauseLabel">Pausar</span></button>
+          <button id="resetButton" type="button" class="button"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 7A6 6 0 1 1 3 11M3.5 3v4H8"/></svg>Reiniciar</button>
+          <button id="fullscreenButton" type="button" class="button" title="Tela cheia; pressione Esc para sair"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 3H3v3m9-3h3v3M3 12v3h3m6 0h3v-3"/></svg><span id="fullscreenLabel">Tela NOC</span></button>
+        </div>
+      </section>
+
+      <div class="workspace-toolbar">
+        <nav class="view-tabs" aria-label="Seções do painel">
+          <button class="view-tab is-active" type="button" data-view="overview" aria-pressed="true">Visão geral</button>
+          <button class="view-tab" type="button" data-view="incidents" aria-pressed="false">Incidentes <span id="eventTotal" class="tab-count">0</span></button>
+          <button class="view-tab" type="button" data-view="analysis" aria-pressed="false">Contexto ARTEX</button>
+        </nav>
+        <div class="emulation-state"><span id="emulationDot" class="status-dot"></span><span id="emulationLabel">Emulação em curso</span><span class="speed-tag">5×</span></div>
+      </div>
+
+      <section class="metrics" aria-label="Métricas derivadas dos eventos filtrados">
+        <article class="metric-card"><div class="metric-heading"><span>Sinais observados</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h4l2-6 4 11 2-5h4"/></svg></div><div class="metric-number" id="metricSignals">0</div><div class="metric-foot"><span class="tiny-dot cyan"></span>Últimos 10 minutos simulados</div></article>
+        <article class="metric-card"><div class="metric-heading"><span>Intenções de contenção</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 17 5v5c0 4-7 8-7 8s-7-4-7-8V5Z"/><path d="m7 10 2 2 4-4"/></svg></div><div class="metric-number cyan-text" id="metricPlans">0</div><div class="metric-foot"><span class="tiny-dot cyan"></span>Ativas no cenário · execução simulada</div></article>
+        <article class="metric-card"><div class="metric-heading"><span>Ativos envolvidos</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2" width="10" height="6" rx="1"/><path d="M10 8v4M3 16v-4h14v4"/><circle cx="3" cy="17" r="1.5"/><circle cx="10" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/></svg></div><div class="metric-number" id="metricAssets">0</div><div class="metric-foot">Identidades únicas na janela</div></article>
+        <article class="metric-card"><div class="metric-heading"><span>Quarentenas simuladas</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="7" width="12" height="10" rx="2"/><path d="M7 7V5a3 3 0 0 1 6 0v2m-3 4v3"/></svg></div><div class="metric-number amber-text" id="metricQuarantines">0</div><div class="metric-foot">Endereços com intenção vigente</div></article>
+      </section>
+
+      <section id="overviewPanels" class="overview-grid" aria-label="Visão da rede e atividade">
+        <article class="panel network-panel" id="networkPanel">
+          <div class="panel-heading"><div><p class="eyebrow">VISIBILIDADE DO CENÁRIO</p><h2>Fluxos sob observação</h2></div><span class="subtle-badge">TOPOLOGIA ILUSTRATIVA</span></div>
+          <p class="panel-description">Endereços de documentação · sem geolocalização ou tráfego real</p>
+          <div class="map-viewport" tabindex="0" aria-label="Topologia ilustrativa; em telas pequenas, role horizontalmente">
+            <svg id="networkMap" class="network-map" viewBox="0 0 900 330" role="img" aria-labelledby="mapTitle mapDescription">
+              <title id="mapTitle">Fluxo do incidente selecionado</title><desc id="mapDescription">Uma origem observada se relaciona com um gateway pfSense e ativos do laboratório. Dados sintéticos.</desc>
+              <defs><pattern id="mapGrid" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#274154"/></pattern><linearGradient id="gatewayFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17394a"/><stop offset="1" stop-color="#10202e"/></linearGradient></defs>
+              <rect x="0" y="0" width="900" height="330" fill="url(#mapGrid)"/>
+              <g class="map-orbits" fill="none"><ellipse cx="450" cy="165" rx="276" ry="128"/><ellipse cx="450" cy="165" rx="188" ry="88"/><path d="M450 18v294M28 165h844"/></g>
+              <text class="map-column-title" x="58" y="30">ORIGENS / DESTINOS OBSERVADOS</text><text class="map-column-title" x="689" y="30">ATIVOS DO LABORATÓRIO</text>
+              <g class="base-connections"><path d="M220 83C310 83 320 165 397 165"/><path d="M220 165H397"/><path d="M220 247C310 247 320 165 397 165"/><path d="M503 165C580 165 590 83 676 83"/><path d="M503 165H676"/><path d="M503 165C580 165 590 247 676 247"/></g>
+              <path id="selectedIngress" class="selected-flow" d="M220 83C310 83 320 165 397 165"/>
+              <path id="selectedEgress" class="selected-flow" d="M503 165C580 165 590 83 676 83"/>
+              <g id="remoteNode0" class="remote-node"><rect x="48" y="55" width="172" height="56" rx="10"/><circle cx="68" cy="83" r="5"/><text x="82" y="78" class="map-node-label">ORIGEM OBSERVADA</text><text id="remoteIp0" x="82" y="96" class="map-ip">203.0.113.9</text></g>
+              <g id="remoteNode1" class="remote-node"><rect x="48" y="137" width="172" height="56" rx="10"/><circle cx="68" cy="165" r="5"/><text x="82" y="160" class="map-node-label">DESTINO OBSERVADO</text><text id="remoteIp1" x="82" y="178" class="map-ip">198.51.100.12</text></g>
+              <g id="remoteNode2" class="remote-node"><rect x="48" y="219" width="172" height="56" rx="10"/><circle cx="68" cy="247" r="5"/><text x="82" y="242" class="map-node-label">OBSERVAÇÃO IPv6</text><text id="remoteIp2" x="82" y="260" class="map-ip">2001:db8:2::7</text></g>
+              <g class="gateway-node"><rect x="389" y="108" width="122" height="114" rx="20"/><path class="gateway-shield" d="m450 125 16 6v13c0 10-16 20-16 20s-16-10-16-20v-13Z"/><path class="gateway-check" d="m443 143 5 5 10-11"/><text x="450" y="188" text-anchor="middle" class="gateway-name">pfSense</text><text x="450" y="207" text-anchor="middle" class="map-node-label">GATEWAY · SIMULAÇÃO</text></g>
+              <g id="assetNode0" class="asset-node"><rect x="676" y="55" width="184" height="56" rx="10"/><path d="M691 73h19v13h-19Zm9 13v5m-6 0h12"/><text x="722" y="78" class="map-asset-name">LAB-PC-20</text><text x="722" y="96" class="map-ip">192.168.10.20</text></g>
+              <g id="assetNode1" class="asset-node"><rect x="676" y="137" width="184" height="56" rx="10"/><path d="M692 153h17v9h-17Zm0 11h17v9h-17Z"/><text x="722" y="160" class="map-asset-name">LAB-SERVICE-30</text><text x="722" y="178" class="map-ip">192.168.10.30</text></g>
+              <g id="assetNode2" class="asset-node"><rect x="676" y="219" width="184" height="56" rx="10"/><path d="M691 237h19v13h-19Zm9 13v5m-6 0h12"/><text x="722" y="242" class="map-asset-name">LAB-PC-20 · IPv6</text><text x="722" y="260" class="map-ip">fd42:10::20</text></g>
+              <text id="gatewayFlowLabel" x="450" y="263" text-anchor="middle" class="gateway-flow-label">INTENÇÃO DE CONTENÇÃO</text>
+              <text x="450" y="309" text-anchor="middle" class="map-bottom-note">A rede ilustrada não está conectada a este painel.</text>
+            </svg>
+          </div>
+          <div class="map-caption"><div><span class="legend-line"></span><span id="selectedFlowLabel">Selecione um sinal para explorar o fluxo</span></div><span id="selectedFlowStatus" class="subtle-badge">SIMULADO</span></div>
+        </article>
+
+        <aside class="activity-column" aria-label="Atividade e perfil">
+          <article class="panel activity-panel"><div class="panel-heading compact"><div><p class="eyebrow">ÚLTIMOS 10 MINUTOS</p><h2>Pulso de eventos</h2></div><span id="chartTotal" class="chart-total">0</span></div><p class="panel-description">Contagem derivada dos sinais filtrados</p>
+            <svg class="activity-chart" viewBox="0 0 300 140" role="img" aria-labelledby="chartTitle chartDescription"><title id="chartTitle">Eventos em intervalos de um minuto simulado</title><desc id="chartDescription">A série é calculada a partir dos eventos do cenário.</desc><g class="chart-grid"><path d="M12 20H288M12 60H288M12 100H288"/></g><path id="chartArea" class="chart-area" d="M12 116H288Z"/><polyline id="chartLine" class="chart-line" points="12,116 288,116"/><g id="chartPoints"></g></svg>
+            <div class="chart-axis"><span id="chartStart">11:56</span><span>1 min / intervalo</span><span id="chartEnd">12:06</span></div>
+            <div class="risk-distribution"><div><span><i class="tiny-dot critical"></i>Crítico</span><strong id="criticalCount">0</strong></div><progress id="criticalProgress" class="critical-progress" max="1" value="0" aria-label="Eventos de risco crítico"></progress><div><span><i class="tiny-dot high"></i>Alto</span><strong id="highCount">0</strong></div><progress id="highProgress" class="high-progress" max="1" value="0" aria-label="Eventos de risco alto"></progress><div><span><i class="tiny-dot suspected"></i>Suspeito</span><strong id="suspectedCount">0</strong></div><progress id="suspectedProgress" class="suspected-progress" max="1" value="0" aria-label="Eventos suspeitos"></progress></div>
+          </article>
+          <article class="profile-card"><div class="profile-heading"><span class="status-dot muted-dot"></span>ARTEX <span class="subtle-text">não conectado</span></div><p>Análises exibidas são exemplos.<br>Nenhuma decisão real é executada.</p><div class="profile-tags"><span>Celeron</span><span>8 GB</span><span>100 Mb/s</span></div></article>
+        </aside>
+      </section>
+
+      <section id="analysisIntro" class="analysis-intro panel" hidden aria-labelledby="analysisTitle"><div class="analysis-symbol" aria-hidden="true">A</div><div><p class="eyebrow">INTELIGÊNCIA COM CONTEXTO</p><h2 id="analysisTitle">A evidência antes da decisão.</h2><p>Explore o sinal, seu ativo e a sequência de resposta. Nesta demonstração, a leitura ARTEX é um exemplo fixo; não há modelo, backend ou executor conectado.</p></div><span class="subtle-badge">EXEMPLO · NÃO CONECTADO</span></section>
+
+      <section class="incident-layout" aria-label="Incidentes e análise selecionada">
+        <article class="panel incidents-panel" id="incidentsPanel">
+          <div class="panel-heading"><div><p class="eyebrow">SINAIS E RESPOSTAS</p><h2>Incidentes observados <span id="filteredCount" class="heading-count">0</span></h2></div><span class="table-scope">Cenário sintético</span></div>
+          <div class="filter-bar">
+            <label class="search-field"><span class="sr-only">Buscar por IP, ativo ou sinal</span><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="4.5"/><path d="m11 11 4 4"/></svg><input id="searchInput" type="search" placeholder="Buscar IP, ativo ou sinal…" maxlength="80" autocomplete="off"></label>
+            <label class="select-field"><span class="sr-only">Filtrar por risco</span><select id="riskFilter"><option value="all">Todos os riscos</option><option value="critical">Crítico</option><option value="high">Alto</option><option value="suspected">Suspeito</option></select></label>
+            <label class="select-field asset-filter"><span class="sr-only">Filtrar por ativo</span><select id="assetFilter"><option value="all">Todos os ativos</option></select></label>
+            <button id="clearFilters" class="clear-filters" type="button">Limpar</button>
+          </div>
+          <p class="filter-note">Métricas e série seguem os filtros. Selecione um sinal para ver sua evidência.</p>
+          <div class="table-scroll" tabindex="0" aria-label="Tabela de incidentes; role para consultar as colunas">
+            <table><caption class="sr-only">Eventos sintéticos com IP, ativo, interface, risco, resposta e prazo da intenção simulada</caption><thead><tr><th scope="col">Sinal / horário</th><th scope="col">IP de referência</th><th scope="col">Ativo / interface</th><th scope="col">Risco</th><th scope="col">Resposta simulada</th><th scope="col">Prazo</th></tr></thead><tbody id="incidentRows"></tbody></table>
+            <div id="emptyState" class="empty-state" hidden><strong>Nenhum sinal com esses filtros.</strong><p>Altere a busca ou limpe os filtros para explorar o cenário.</p></div>
+          </div>
+          <div class="table-footer"><span id="rowCount">0 sinais</span><span>Até 100 linhas · sem dados de produção</span></div>
+        </article>
+
+        <aside class="panel detail-panel" id="detailPanel" aria-labelledby="detailTitle">
+          <div class="detail-topline"><span class="eyebrow">INCIDENTE SELECIONADO</span><span id="detailRisk" class="risk-chip suspected">Suspeito</span></div>
+          <h2 id="detailTitle">Selecione um sinal</h2><p id="detailIdentity" class="detail-identity">Evidência sintética</p>
+          <div class="detail-section"><h3>Contexto observado</h3><dl class="context-list"><div><dt>Referência</dt><dd id="detailSubject">—</dd></div><div><dt>Ativo</dt><dd id="detailAsset">—</dd></div><div><dt>Sensor / interface</dt><dd id="detailSensor">—</dd></div></dl><p id="detailCorrelation" class="context-note">—</p></div>
+          <div class="detail-section"><h3>Trilha de resposta <span class="small-muted">simulada</span></h3><ol id="responseTimeline" class="response-timeline"></ol></div>
+          <div class="detail-section evidence-section"><h3>Evidências do exemplo</h3><ul id="detailEvidence" class="evidence-list"></ul></div>
+          <div class="artex-reading"><div class="artex-heading"><span class="artex-mark">A</span><h3>Leitura ARTEX</h3></div><span class="artex-example">Exemplo · não conectado</span><p id="detailAnalysis">Selecione um sinal para explorar a interpretação ilustrativa.</p><div class="recommendation-label">RECOMENDAÇÃO ILUSTRATIVA</div><p id="detailRecommendation">—</p></div>
+        </aside>
+      </section>
+
+      <footer class="console-footer"><div><span class="status-dot muted-dot"></span><span>Nenhum equipamento conectado. Nenhuma regra aplicada.</span></div><span id="scenarioProgress">Emulação local · sem rede</span></footer>
+      <p id="liveStatus" class="sr-only" role="status" aria-live="polite"></p>
+      <noscript><p class="noscript-note">Ative JavaScript local para visualizar a simulação. Nenhuma conexão de rede é necessária.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

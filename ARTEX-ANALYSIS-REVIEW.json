@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-06",
+  "language": "pt-BR",
+  "status": "architectural_review_only",
+  "fullSecurityAudit": false,
+  "productionApproval": false,
+  "scope": "Inspeção pontual do snapshot preservado do ARTEX e do SDK Norma para planejar um recorte de análise defensiva de evidências. Este documento não comprova integração concluída, ausência de vulnerabilidades, isolamento efetivo em execução ou certificação de segurança.",
+  "upstream": {
+    "repositoryMirror": "https://github.com/Hinln/ARTEX",
+    "snapshotCommit": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
+    "preservedVersion": "0.3.15",
+    "sdkModule": "github.com/Autumn-27/norma",
+    "sdkVersionDeclaredInGoMod": "v0.4.3",
+    "sdkReviewedCommit": "320ae32989da97dd91469bb89164cbfe87d83d5d",
+    "snapshotSafetyCertified": false,
+    "notes": "A fidelidade de um espelho ao snapshot não demonstra autenticidade perante o autor nem ausência de código malicioso. A versão fixa serve para tornar a inspeção reproduzível; não deve substituir revisão de dependências e correções atuais."
+  },
+  "inspectionMethod": {
+    "readOnlyRemoteTextAndMetadata": true,
+    "repositoryCloned": false,
+    "sourceArchiveDownloaded": false,
+    "upstreamSourceWrittenIntoProject": false,
+    "upstreamBinaryDownloaded": false,
+    "upstreamCodeExecuted": false,
+    "modelApiCalledDuringReview": false,
+    "malwareSamplesObtained": false,
+    "privateNetworkDataIncluded": false
+  },
+  "findings": [
+    {
+      "id": "no_ready_analysis_mode_identified",
+      "observation": "Na CLI e nas rotas examinadas não foi identificado um modo isolado de análise defensiva pronto para habilitar. A CLI inspecionada declara addr, data e proxy. As rotas de chat e conversas existentes não constituem, por si só, uma API de análise sem ferramentas.",
+      "scopeLimit": "Conclusão restrita aos caminhos inspecionados; não é prova exaustiva sobre cada arquivo, fork ou versão. Não inventar flag ARTEX_MODE=analysis nem presumir um endpoint defensivo existente neste snapshot.",
+      "sources": ["artex_cli", "artex_chat_routes", "artex_chat_tools"]
+    },
+    {
+      "id": "default_tools_and_bypass_are_not_analysis_isolation",
+      "observation": "O ChatAgent examinado parte de DefaultTools, passa por AugmentTools, usa PermissionMode ModeBypass e habilita WebFetch. O catálogo documenta que as ferramentas genéricas do SDK, incluindo Bash e operações de arquivos, não recebem linhas de controle no catálogo de ferramentas da aplicação e passam pela resolução padrão.",
+      "interpretation": "Esse comportamento é uma incompatibilidade com o requisito de análise defensiva sem capacidades executáveis. Não é apresentado aqui como uma vulnerabilidade nova ou uma exploração de bypass. Alterar somente o prompt ou as ferramentas visíveis no catálogo não demonstra retirada das capacidades padrão.",
+      "sources": ["artex_chat_tools", "artex_tool_catalog"]
+    },
+    {
+      "id": "sdk_nil_tools_restores_defaults",
+      "observation": "NewSession do SDK substitui Options.Tools nulo por DefaultTools. Um slice explicitamente vazio tem semântica diferente e não aciona esse fallback.",
+      "requiredIfAgentSessionIsUsed": "Fornecer Tools explicitamente vazio, desabilitar a injeção de ferramentas de background com DisableBackgroundTasks=true e não configurar recursos que adicionem ferramentas. Verificar o registro efetivo de ferramentas em teste, em vez de confiar apenas nas opções de entrada.",
+      "sources": ["sdk_options", "sdk_nil_tools", "sdk_automatic_tools", "sdk_background_and_deferred_tools"]
+    },
+    {
+      "id": "sdk_automatic_capabilities_need_review",
+      "observation": "O SDK examinado pode acrescentar ferramentas por Plan, Memory, Skills, EnableWebFetch, EnableWebSearch, Todos e AskUser; também acrescenta gerenciamento de tarefas quando background não é desabilitado e ferramentas de acesso quando DeferredTools não está vazio.",
+      "requiredIfAgentSessionIsUsed": "Manter os opt-ins de rede desligados e os recursos que acrescentam ferramentas sem configuração; manter DeferredTools vazio; usar uma política que negue ferramentas como defesa adicional e rejeitar toda chamada de ferramenta recebida. A construção de uma sessão sem ferramentas precisa de teste de regressão no SDK fixado.",
+      "sources": ["sdk_options", "sdk_automatic_tools", "sdk_background_and_deferred_tools"]
+    },
+    {
+      "id": "existing_completion_path_can_inform_minimal_cut",
+      "observation": "O Compactor do ARTEX monta uma llm.CompletionRequest e chama o Provider.Complete para resumir contexto. O pedido examinado não fornece definições de ferramentas. O prompt de compactação pede identificação das evidências de origem e distinção entre observado e inferido.",
+      "interpretation": "Esse caminho é uma referência concreta para um recorte mínimo com o provedor de IA. O prompt de compactação de pentest não é uma política defensiva pronta, e suas instruções não garantem exatidão do resultado.",
+      "sources": ["artex_compaction_completion", "artex_compaction_provenance"]
+    }
+  ],
+  "proposedMinimalAnalysisCut": {
+    "implementationRequired": true,
+    "preferredInvocation": "Construir um serviço restrito de análise que use a abstração de provedor e o padrão CompletionRequest/Provider.Complete já observado, sem iniciar ChatAgent, MainAgent, planner, worker, executor de pentest ou descoberta ativa.",
+    "requestBoundary": [
+      "Fornecer somente evidências e contexto selecionados pela aplicação, sem definições de ferramentas executáveis.",
+      "Não criar dispatcher de chamadas de ferramentas; uma tentativa de chamada retornada pelo modelo deve ser rejeitada e auditada.",
+      "Validar a saída por schema restrito, tamanho, referências de evidência existentes e estado atual do ativo.",
+      "Não tratar classificação ou confiança declarada pelo modelo como probabilidade calibrada de invasão.",
+      "Não usar shell, WebFetch, MCP, scripts de usuário, captura MITM ou ferramentas de pentest no recorte de análise."
+    ],
+    "alternativeSdkSession": {
+      "onlyAfterTests": true,
+      "Tools": "slice explicitamente vazio, nunca nil",
+      "DisableBackgroundTasks": true,
+      "EnableWebFetch": false,
+      "EnableWebSearch": false,
+      "DeferredTools": "vazio",
+      "otherToolAddingFeatures": "Plan, Memory, Skills, Todos e AskUser sem configuração",
+      "note": "Esses nomes são campos observados no SDK fixado, não flags de CLI nem um endpoint já existente no ARTEX. O caminho preferido evita criar a sessão de agente."
+    },
+    "hardwareProfile": {
+      "ramGiB": 8,
+      "wanMbps": 100,
+      "cpuClass": "Mini-PC Celeron; modelo exato ainda sujeito a dimensionamento",
+      "analysisConcurrency": 1,
+      "remoteModelApi": "Backend inicial proposto; o modelo é configurável e precisa de avaliação antes de habilitação.",
+      "largeLocalLlmRequired": false,
+      "boundedResourcesRequired": ["fila", "eventos por caso", "bytes e tokens por contexto", "tempo de chamada", "tentativas", "retenção", "memória", "taxa de análises"],
+      "performanceMeasuredOnTargetHardware": false,
+      "fallback": "Falhas da API ou da análise preservam o funcionamento do firewall, IDS e políticas locais validadas. O encaminhamento de pacotes não aguarda inferência."
+    }
+  },
+  "contextAndDatasetRequirements": {
+    "contextAuthority": "O armazenamento local de evidências e inventário é a fonte dos fatos; o modelo recebe um recorte e não mantém a única cópia do contexto.",
+    "evidenceFields": ["ID estável", "coletor autenticado", "proveniência", "data de observação", "papel origem/destino/ativo", "interface", "associação atual do ativo", "eventos relacionados", "digest do contexto analisado"],
+    "modelOutputRequirements": ["IDs de evidências existentes", "separação entre observação e inferência", "incerteza e lacunas", "referência à revisão do contexto", "nenhum alvo ou comando arbitrário"],
+    "dataset": "Começar com eventos sintéticos e registros benignos anonimizados para medir falsos positivos, omissões, replay, mudança de IP, indisponibilidade e sobrecarga. Não há dataset de treino de produção nem avaliação de detecção concluída por esta revisão.",
+    "sensitiveData": "Reduzir e anonimizar o contexto enviado ao provedor; revisar retenção e condições do backend configurado. Segredos não devem aparecer nos prompts, respostas públicas ou logs.",
+    "untrustedContent": "Texto de logs, nomes de ativos, URLs e conteúdo de rede são dados não confiáveis. Instruções embutidas nesses dados não adquirem autoridade sobre políticas, ferramentas ou firewall."
+  },
+  "firewallCapabilityBoundary": {
+    "llmMayCallFirewall": false,
+    "llmMayChooseShellCommands": false,
+    "llmMayAlterAuthorizationPolicy": false,
+    "decisionPath": "O modelo produz uma análise referenciada. Um motor local resolve o ativo e a direção a partir das evidências, revalida o contexto e aplica somente ações permitidas pela política configurada.",
+    "enforcementRequirements": ["TTL e limite de escopo", "limites de admissão", "proteção do gerenciamento", "validação IPv4/IPv6", "associação DHCP/ND vigente", "confirmação de aplicação", "encerramento seletivo de estados", "reversão e auditoria"],
+    "simulationBoundary": "Um resultado de simulação não deve ser apresentado como bloqueio efetivamente aplicado. A integração de execução exige teste no pfSense/FreeBSD alvo."
+  },
+  "licenseReview": {
+    "upstreamDeclaredLicense": "AGPL-3.0",
+    "additionalReadmeStatementsPresent": true,
+    "reviewRequiredBeforeDerivativeDistribution": true,
+    "legalConclusionProvided": false,
+    "note": "O README examinado declara AGPL-3.0 e contém declarações adicionais de uso. Preservar proveniência e autoria e avaliar os arquivos LICENSE e avisos pertinentes antes de copiar, modificar ou distribuir código. Este documento registra a necessidade de revisão, sem concluir obrigações jurídicas ou compatibilidade de licenças.",
+    "sources": ["artex_readme_license", "artex_license"]
+  },
+  "references": {
+    "artex_go_mod": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/go.mod",
+    "artex_cli": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/cmd/artex/main.go#L53-L58",
+    "artex_chat_routes": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/server/server.go#L814-L841",
+    "artex_chat_tools": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/chat.go#L118-L135",
+    "artex_tool_catalog": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/toolcatalog.go#L25-L33",
+    "artex_compaction_completion": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/compaction.go#L514-L529",
+    "artex_compaction_provenance": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/compaction.go#L533-L548",
+    "sdk_options": "https://github.com/Autumn-27/Norma/blob/320ae32989da97dd91469bb89164cbfe87d83d5d/agentcore/agentcore.go#L27-L194",
+    "sdk_nil_tools": "https://github.com/Autumn-27/Norma/blob/320ae32989da97dd91469bb89164cbfe87d83d5d/agentcore/agentcore.go#L247-L251",
+    "sdk_automatic_tools": "https://github.com/Autumn-27/Norma/blob/320ae32989da97dd91469bb89164cbfe87d83d5d/agentcore/agentcore.go#L255-L299",
+    "sdk_background_and_deferred_tools": "https://github.com/Autumn-27/Norma/blob/320ae32989da97dd91469bb89164cbfe87d83d5d/agentcore/agentcore.go#L300-L325",
+    "artex_readme_license": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/README.md#L471-L489",
+    "artex_license": "https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/LICENSE"
+  }
+}

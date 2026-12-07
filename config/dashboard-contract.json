@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "status": "planned_telemetry_integration",
+  "purpose": "Dashboard dedicada de monitoramento visual, preservando as funções administrativas do pfSense.",
+  "currentDataSource": "synthetic_offline_demonstration",
+  "realTimeIntegrationImplemented": false,
+  "realTimeDesign": {
+    "initialSnapshotRequired": true,
+    "orderedEventSequenceRequired": true,
+    "boundedClientHistoryRequired": true,
+    "sensorFreshnessVisible": true,
+    "staleDataMustNotAppearLive": true,
+    "transport": "A definir e validar no pacote nativo; nenhum endpoint ou canal operacional já é disponibilizado."
+  },
+  "eventKinds": [
+    "detection_observed",
+    "analysis_queued",
+    "analysis_completed",
+    "containment_requested",
+    "containment_applied",
+    "containment_failed",
+    "containment_expired",
+    "host_binding_changed",
+    "sensor_heartbeat"
+  ],
+  "evidenceAndStatusRequirements": [
+    "Vincular origem observada, interface, ativo afetado, evidências e análise ARTEX ao mesmo incidente.",
+    "Distinguir uma recomendação de uma contenção solicitada e de uma contenção confirmada pelo firewall.",
+    "Mostrar motivo, escopo, prazo, resultado e eventual falha de cada ação.",
+    "Revalidar o vínculo do ativo e os endereços traduzidos por NAT antes de atribuir uma ação.",
+    "Exibir análise ARTEX indisponível ou não conectada quando não houver resultado real.",
+    "Identificar sempre a fonte e o horário da última telemetria; uma conexão da interface não prova a integridade do sensor."
+  ],
+  "originVisualization": {
+    "networkOrigin": "IP e interface observados são a referência primária.",
+    "geography": "A demonstração usa localização ilustrativa. Dados futuros de geolocalização devem ter fonte, data e indicação de aproximação.",
+    "attributionLimit": "Um IP pode ser de proxy, VPN, NAT, CDN ou equipamento comprometido; posição no mapa não identifica a pessoa nem a localização física do atacante."
+  },
+  "nativeSecurityRequirements": [
+    "Reutilizar autenticação e autorização do pfSense; não publicar painel ou ingestão sem autenticação na WAN.",
+    "Separar permissão de leitura do monitoramento da permissão para alterar contenções.",
+    "Proteger ações de alteração contra CSRF e auditar o operador, a ação e a revisão afetada.",
+    "Renderizar texto de logs como texto inerte, sem HTML ou comandos provenientes dos dados.",
+    "Fornecer dados normalizados e limitados ao navegador; não incluir chaves de API nem credenciais de firewall.",
+    "Somente apresentar uma contenção como aplicada após confirmação do conector local."
+  ]
+}

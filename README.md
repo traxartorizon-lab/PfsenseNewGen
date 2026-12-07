@@ -16,6 +16,20 @@ A integração deverá operar sem ferramentas de ataque, shell ou execução de 
 
 **Estado atual: integração ARTEX ainda não implementada.** O perfil de 8 GB exige validar uma adaptação leve antes de incluir os serviços e dependências do projeto original. O contrato de intenção está em `config/artex-analysis-plan.json`; ele não configura um servidor ARTEX existente. [Código de referência preservado](https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9).
 
+`ARTEX-ANALYSIS-REVIEW.json` registra a inspeção arquitetural de caminhos concretos. O assistente original inclui ferramentas padrão e permissões de execução; remover ferramentas pelo catálogo da interface não demonstra isolamento. O recorte analítico deverá ser separado e testado, com contexto e referências de evidência e sem executor de pentest. A inspeção não constitui auditoria de segurança completa nem integração concluída.
+
+## Dashboard NOC demonstrativa
+
+Abra [dashboard/index.html](dashboard/index.html) diretamente no navegador do PC. A página funciona com arquivos locais, sem instalar dependências, abrir servidor, consultar APIs ou carregar recursos de terceiros. Os quatro arquivos do diretório `dashboard` devem permanecer juntos.
+
+A interface oferece mapa ilustrativo dos fluxos entre IP observado, gateway e ativo, série de eventos por minuto simulado, filtros por risco/ativo/busca, seleção de incidente com evidências, linha do tempo e leitura ARTEX de exemplo. Há pausa, reinício e tela cheia quando suportada pelo navegador. A preferência de movimento reduzido inicia a emulação pausada. O cenário é finito e as métricas são calculadas a partir dos eventos filtrados; alvos repetidos não duplicam a contagem de intenções ativas.
+
+O fluxo ilustrativo respeita a política de bloquear primeiro: uma intenção preventiva é solicitada antes da leitura ARTEX de exemplo. Os segundos demonstrados são etapas fictícias, não uma medição ou promessa de latência. Solicitação, confirmação simulada e falha simulada aparecem como estados distintos. Uma falha não é contabilizada como contenção ativa. A interface não modifica a administração do pfSense nem aplica regras.
+
+**Todos os dados são sintéticos e o ARTEX está desconectado.** O mapa representa uma topologia, sem geolocalização real. A página não recebe logs, chamadas de modelos, telemetria, sessões administrativas ou credenciais. O contrato da futura integração está em `config/dashboard-contract.json` e exige origem dos dados, autorização, distinção entre intenção e ação confirmada e indicação de dados desatualizados.
+
+Os testes automatizados exercitam o modelo de apresentação, filtros, séries, prazos, deduplicação e referências dos elementos. A renderização e os controles em navegador ainda precisam de conferência manual; não houve validação visual automática desta versão.
+
 ## Situação de segurança em 06/12/2026
 
 O uso em produção continua **não aprovado**. `SECURITY-BASELINE.json` registra a revisão datada de fontes oficiais de pfSense, FreeBSD e Suricata, incluindo pendências de aplicabilidade e de backports. `SECURITY-NODE.json` registra o runtime de desenvolvimento e o boletim pendente do Node.js. Esses registros não são uma auditoria de uma instalação real e não garantem ausência de vulnerabilidades.

@@ -11,3 +11,5 @@ node_modules/
 *.pfx
 coverage/
 artifacts/
+.git-sha1-backup/
+.git256-pending/

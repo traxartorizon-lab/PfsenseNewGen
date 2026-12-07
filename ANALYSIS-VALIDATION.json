@@ -1,33 +1,37 @@
 {
   "schemaVersion": 1,
   "validationDate": "2026-12-07",
-  "status": "offline_pipeline_validated",
+  "status": "offline_and_native_fixture_pipelines_validated",
   "productionApproved": false,
   "node": {
     "runnerVersion": "24.22.3",
     "command": "node --test",
     "testsPassed": 103,
     "testsFailed": 0,
+    "historicalRunNotRepeatedForNativeValidation": true,
     "scope": ["policy", "IP validation", "bounded input", "dashboard model", "Suricata normalization", "context ledger", "EVE-analysis integration"],
     "runnerLimitations": "Somente simulação offline sintética; atualizar o runtime antes de habilitar chamadas reais. Ver SECURITY-NODE.json."
   },
   "go": {
     "toolchain": "go1.27.4 windows/amd64",
     "testCommand": "go test -count=1 ./...",
-    "testsPassed": 16,
+    "testsPassed": 60,
     "testsFailed": 0,
     "vetCommand": "go vet ./...",
     "vetPassed": true,
     "externalModuleDependencies": [],
     "moduleDownloadsEnabled": false,
+    "nativeValidationRecord": "NATIVE-VALIDATION.json",
+    "buildsBelowAreHistoricalAnalyzerCliArtifacts": true,
     "builds": [
       { "target": "windows/amd64", "passed": true, "sizeBytes": 10455552, "execution": "offline synthetic demonstration" },
       { "target": "freebsd/amd64", "passed": true, "sizeBytes": 10235815, "execution": "not executed on FreeBSD or pfSense" }
     ],
-    "scope": ["strict packet and decision decoding", "candidate and evidence linkage", "tool and refusal rejection", "expiry", "concurrency", "fixed OpenAI request transport", "ambiguous HTTP envelope rejection"]
+    "scope": ["strict packet and decision decoding", "candidate and evidence linkage", "tool and refusal rejection", "expiry", "concurrency", "fixed OpenAI request transport", "ambiguous HTTP envelope rejection", "native EVE normalization", "native simulation policy", "native evidence ledger", "native bounded JSON and batch CLI"]
   },
   "endToEnd": {
     "command": "node analysis-demo.mjs",
+    "historicalRunNotRepeatedForNativeValidation": true,
     "dataSource": "four synthetic EVE observations, explicitly retimed to local demonstration clock",
     "backend": "offline_fixture",
     "responseGeneratedByModel": false,
@@ -50,8 +54,8 @@
     "No authenticated live collector, native pf enforcement, restart persistence or provider failover is implemented.",
     "Dashboard is synthetic and disconnected from this pipeline; visual browser review remains pending.",
     "Resource limits are configuration budgets, not measured RAM/throughput guarantees for Celeron hardware.",
-    "Hyper-V guest created and installer boot observed; actual base-installation state is recorded separately in LAB-VALIDATION.json.",
-    "No offline ISO, restored disk image or offline installation has been produced or tested."
+    "Native synthetic batch executed unprivileged on pfSense CE 2.9.2; details and console evidence are in NATIVE-VALIDATION.json and LAB-VALIDATION.json.",
+    "A nonbootable native data ISO was created; no offline installer, restored disk image or offline installation has been produced or tested."
   ],
   "primaryApiReferences": [
     "https://developers.openai.com/api/docs/guides/structured-outputs",

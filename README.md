@@ -4,7 +4,7 @@ Simulação local de uma política defensiva que prioriza bloquear suspeitas, co
 
 **Este repositório ainda não é um pacote pfSense e não bloqueia tráfego.** Ele recebe eventos sintéticos, valida o escopo e produz decisões e um plano declarativo. Esse plano **não é uma configuração importável** do pfSense.
 
-O protótipo já conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. A demonstração usa dados e resposta analítica sintéticos. Existe um cliente OpenAI optativo, mas nenhuma chamada paga foi feita nesta implementação. Ainda faltam sensor e ingestão autenticados, conector `pf`/pfSense, modelo local, persistência e reconciliação após reinício.
+O protótipo já conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. Além do simulador Node.js, há um pipeline nativo Go executado sem privilégios em **pfSense CE 2.9.2**. Essa execução usou quatro observações sintéticas e uma resposta de teste local, com cinco intenções de bloqueio em memória. Existe um cliente OpenAI optativo, mas nenhuma chamada paga foi feita nesta implementação. Ainda faltam sensor e ingestão autenticados, conector `pf`/pfSense, modelo local, persistência e reconciliação após reinício. [Agente nativo](NATIVE-AGENT.md) e [validação](NATIVE-VALIDATION.json).
 
 ## ARTEX como analisador de logs e decisões
 
@@ -23,7 +23,7 @@ O backend OpenAI só é selecionado com `--openai`, exige `OPENAI_API_KEY` e `AR
 
 O contexto, as evidências e os candidatos são limitados em tamanho e quantidade. Essa base ainda não correlaciona automaticamente todo o histórico de uma rede, não mede falsos positivos e não possui dataset de detecção validado. A aprovação humana por ocorrência não é exigida pela política: a fronteira de autorização é a validação local. Indisponibilidade ou resposta inválida da análise não impedem as intenções preventivas locais já admitidas. Não há redundância de provedores ou modelo local implementada.
 
-`config/artex-analysis-plan.json` registra o estado e as próximas lacunas. O caminho completo pode ser exercitado com `analysis-demo.mjs`, ainda em simulação.
+`config/artex-analysis-plan.json` registra o estado e as próximas lacunas. O caminho completo pode ser exercitado com `analysis-demo.mjs` ou com `cmd/pfsense-ligth`, ainda em simulação. No caminho nativo, `native/eve`, `native/policy` e `native/ledger` executam normalização, política e validação no mesmo processo Go.
 
 ## Dashboard NOC demonstrativa
 
@@ -41,13 +41,13 @@ Os testes automatizados exercitam o modelo de apresentação, filtros, séries, 
 
 O uso em produção continua **não aprovado**. `SECURITY-BASELINE.json` registra a revisão datada de fontes oficiais de pfSense, FreeBSD e Suricata, incluindo pendências de aplicabilidade e de backports. `SECURITY-NODE.json` registra o runtime de desenvolvimento e o boletim pendente do Node.js. Esses registros não são uma auditoria de uma instalação real e não garantem ausência de vulnerabilidades.
 
-A integridade da mídia fornecida foi verificada em 06/12/2026: o SHA-256 de `netgate-installer-v1.2-RELEASE-amd64.iso.gz` corresponde ao publicado pela Netgate, e a ISO extraída possui o mesmo tamanho e hash do conteúdo descomprimido em streaming. O registro está em `MEDIA-VERIFICATION.json`. Nenhuma imagem foi copiada, montada, executada ou modificada. Essa conferência confirma os bytes da mídia oficial; não constitui auditoria de malware ou garantia de ausência de vulnerabilidades.
+A integridade da mídia fornecida foi verificada em 06/12/2026: o SHA-256 de `netgate-installer-v1.2-RELEASE-amd64.iso.gz` corresponde ao publicado pela Netgate, e a ISO extraída possui o mesmo tamanho e hash do conteúdo descomprimido em streaming. O registro está em `MEDIA-VERIFICATION.json`. Posteriormente, uma cópia local foi usada para instalar a base oficial no laboratório; a mídia original continua intacta. Essa conferência confirma os bytes da mídia oficial; não constitui auditoria de malware ou garantia de ausência de vulnerabilidades.
 
 O Netgate Installer oficial busca os pacotes pela Internet durante a instalação; a versão 1.2 é a do instalador e não fixa a versão do pfSense que será instalada. Os checksums oficiais se referem ao arquivo originalmente baixado e comprimido, como `.gz`; o hash da ISO descomprimida foi comparado separadamente ao conteúdo descomprimido daquele arquivo. A mídia ficará fora do versionamento do código. [Funcionamento do instalador](https://docs.netgate.com/pfsense/en/latest/install/netinstaller.html), [verificação da mídia](https://docs.netgate.com/pfsense/en/latest/install/download-installer-image.html).
 
 ## Executar
 
-As versões de desenvolvimento declaradas em `package.json` são **Node.js `^24.23.0 || ^26.14.0`**: 24.23.0 ou posterior da linha 24, ou 26.14.0 ou posterior da linha 26. Node.js é usado pelo simulador; o runtime do futuro pacote pfSense ainda não foi escolhido. Não há dependências externas; não é necessário executar `npm install`. O programa não baixa modelos, pacotes ou amostras e os exemplos não contêm malware.
+As versões de desenvolvimento declaradas em `package.json` são **Node.js `^24.23.0 || ^26.14.0`**: 24.23.0 ou posterior da linha 24, ou 26.14.0 ou posterior da linha 26. Node.js é usado pelo simulador; o agente nativo de laboratório usa Go e não depende de Node no pfSense. Ainda não existe pacote de serviço para produção. Não há dependências externas; não é necessário executar `npm install`. O programa não baixa modelos, pacotes ou amostras e os exemplos não contêm malware.
 
 Essas versões não representam aprovação de segurança para produção. Em 06/12/2026, o projeto Node.js tinha um aviso de severidade máxima **HIGH**, anunciado em 02/12, com correções para as linhas 22, 24 e 26 previstas para 09/12/2026 ou pouco depois. Os patches e detalhes ainda precisavam ser revisados após a publicação. [Boletim oficial do Node.js](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
 
@@ -89,6 +89,12 @@ go build -trimpath -o artex-analysis-freebsd-amd64 ./cmd/artex-analysis
 Pop-Location
 ```
 
+### Pipeline nativo no pfSense
+
+`lab/Build-NativeLabMedia.ps1` testa e compila `artex-analysis/cmd/pfsense-ligth` e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binário FreeBSD e fixtures. A validação atual passou **60 testes Go e `go vet`**. Os 103 testes Node são um resultado histórico da etapa anterior; não foram repetidos nesta validação nativa.
+
+O binário FreeBSD/amd64, sem CGO, foi executado no guest como `nobody` (UID 65534): quatro registros, nenhum rejeitado, análise `fixture` aceita e cinco intenções simuladas. A ISO de dados foi ejetada depois e o console voltou ao menu. Essa mídia não é um instalador offline. Comandos, hashes e limitações estão em [NATIVE-AGENT.md](NATIVE-AGENT.md) e [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json).
+
 ### Demonstração EVE → contexto → ARTEX → política
 
 Depois de compilar o binário para o sistema em uso, execute na raiz:
@@ -105,7 +111,7 @@ O cliente envia `store: false`, mas isso não garante retenção zero: controles
 
 ## Laboratório e instalação offline
 
-O laboratório Hyper-V já iniciou a base oficial **CE 2.9.2**, build `20261204-0514`, pelo disco e sem Internet. A ISO foi ejetada após confirmar o boot; WAN e LAN voltaram às redes privadas. A instalação usou saída temporária com 14 ACLs restritas. O ARTEX ainda não está instalado no guest. Estado e limitações: [LAB-VALIDATION.json](LAB-VALIDATION.json) e [lab/README.md](lab/README.md).
+O laboratório Hyper-V já iniciou a base oficial **CE 2.9.2**, build `20261204-0514`, pelo disco e sem Internet. A ISO do instalador foi ejetada após confirmar o boot; WAN e LAN voltaram às redes privadas. A instalação usou saída temporária com 14 ACLs restritas. O agente nativo e o recorte ARTEX foram depois executados no guest com fixtures, sem privilégios e sem serviço permanente. A VM tem 4 GiB de RAM e duas interfaces privadas. A configuração sintética `192.168.10.0/24` não corresponde à LAN real observada `192.168.1.0/24`; o teste não coletou tráfego dessa LAN. Estado e limitações: [LAB-VALIDATION.json](LAB-VALIDATION.json) e [lab/README.md](lab/README.md).
 
 A ISO Netgate fornecida continua intacta. O instalador oficial depende de Internet e não inclui os pacotes de instalação. O caminho inicial para reinstalação offline será uma imagem de disco de uma base oficial instalada e validada, com restauração ensaiada sem rede. Uma ISO própria completa é uma segunda etapa de engenharia, ainda não construída nem validada. O escopo e as condições de aceitação estão em [OFFLINE-INSTALLATION.md](OFFLINE-INSTALLATION.md).
 

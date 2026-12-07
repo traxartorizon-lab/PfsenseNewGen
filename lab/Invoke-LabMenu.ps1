@@ -3,7 +3,7 @@ FreeBSD guest only. It never injects desktop input or controls Windows prompts.
 Each menu key requires the digest of the previously inspected guest frame. #>
 [CmdletBinding()]
 param(
- [ValidateSet('Snapshot','PageDown','Enter','Tab','Up','Down','Escape')][string]$Action='Snapshot',
+ [ValidateSet('Snapshot','PageDown','Enter','Tab','Up','Down','Escape','OpenShell')][string]$Action='Snapshot',
  [ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -47,7 +47,11 @@ try {
   $keyboards=@($system.GetRelated('Msvm_Keyboard'))
   if ($keyboards.Count -ne 1) { throw 'Guest keyboard not unique.' }
   $keys=@{PageDown=0x22;Enter=0x0D;Tab=0x09;Up=0x26;Down=0x28;Escape=0x1B}
-  $keyResult=$keyboards[0].TypeKey([uint32]$keys[$Action])
+  if ($Action -eq 'OpenShell') {
+   $first=$keyboards[0].TypeKey([uint32]0x38)
+   if ($first.ReturnValue -ne 0) { throw 'Guest menu selection not confirmed.' }
+   $keyResult=$keyboards[0].TypeKey([uint32]0x0D)
+  } else { $keyResult=$keyboards[0].TypeKey([uint32]$keys[$Action]) }
   if ($keyResult.ReturnValue -ne 0) { throw 'Guest key was not confirmed; inspect a new snapshot.' }
   Start-Sleep -Milliseconds 1000
  }

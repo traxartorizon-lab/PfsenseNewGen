@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "integrationStatus": "restricted_derivative_offline_pipeline",
+  "integrationStatus": "restricted_derivative_native_fixture_verified_on_pfsense",
   "purpose": "Analisar evidências e contexto com um recorte restrito derivado do ARTEX, submetendo recomendações à validação local antes de admitir intenções de contenção em simulação.",
   "sourceReference": {
     "snapshot": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
@@ -19,6 +19,14 @@
     "normalizer": "lib/suricata.mjs",
     "contextAndDecisionValidator": "lib/analysis.mjs",
     "offlineDriver": "analysis-demo.mjs",
+    "nativeEntrypoint": "artex-analysis/cmd/pfsense-ligth",
+    "nativeNormalizer": "artex-analysis/native/eve",
+    "nativePolicyEngine": "artex-analysis/native/policy",
+    "nativeContextAndDecisionValidator": "artex-analysis/native/ledger",
+    "nativeRuntimeRequiresNode": false,
+    "nativeFreeBSDExecutionVerified": true,
+    "nativeValidationRecord": "NATIVE-VALIDATION.json",
+    "nativeExecutionScope": "Lote com quatro observações sintéticas, backend fixture, UID 65534; cinco intenções em memória, sem mutação do firewall.",
     "operatingMode": "simulation_only",
     "realFirewallActionsApplied": false,
     "dashboardConnectedToPipeline": false
@@ -44,12 +52,14 @@
     "offlineFixture": {
       "implemented": true,
       "flag": "--fixture-response",
+      "nativeFlag": "-analysis fixture",
       "realModelResult": false,
       "networkRequired": false
     },
     "openai": {
       "clientImplemented": true,
       "explicitOptInFlag": "--openai",
+      "nativeExplicitOptInFlag": "-analysis openai",
       "requiredEnvironment": ["OPENAI_API_KEY", "ARTEX_LLM_MODEL"],
       "fixedEndpoint": "https://api.openai.com/v1/chat/completions",
       "paidCallsMade": false,
@@ -70,9 +80,11 @@
     "maxEventsPerPacket": 12,
     "maxOutputTokens": 1500,
     "demoGoMemoryTarget": "64MiB via GOMEMLIMIT; não é teto rígido de RAM do processo ou do conjunto.",
+    "nativeGuestMemoryGiB": 4,
+    "nativeGuestNetwork": "Duas interfaces em redes privadas; sem coleta real. LAN sintética 192.168.10.0/24 difere da LAN real 192.168.1.0/24.",
     "performanceMeasuredOnTargetHardware": false,
     "fallback": "No simulador, intenções preventivas locais já admitidas não aguardam a análise nem dependem da disponibilidade da API. O conector de firewall ainda não existe."
   },
   "notImplemented": ["sensor e ingestão autenticados", "conector de aplicação e confirmação pf/pfSense", "persistência e reconciliação após reinício", "sincronização real de DHCP/ARP/ND", "fila e quotas de serviço", "redundância de provedores ou modelo local", "dashboard ligada ao pipeline", "avaliação de detecção e desempenho no hardware alvo"],
-  "notes": "A implementação é um derivado restrito com pipeline de laboratório; não é o ARTEX completo, um endpoint defensivo encontrado no upstream ou um pacote pfSense operacional. O driver offline não faz chamada paga e não aplica bloqueios reais. Não há garantia de ausência de CVEs."
+  "notes": "A implementação é um derivado restrito com pipeline nativo de laboratório executado no pfSense CE 2.9.2; não é o ARTEX completo, um endpoint defensivo encontrado no upstream ou um pacote pfSense operacional. A demonstração usa fixtures, não faz chamada paga e não aplica bloqueios reais. A ISO gerada contém somente dados e não é um instalador offline. Auditoria de kernel/backports e desempenho no hardware alvo continuam pendentes. Não há garantia de ausência de CVEs."
 }

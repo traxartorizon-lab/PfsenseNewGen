@@ -2,7 +2,7 @@
 
 Registro de 07/12/2026: Hyper-V habilitado após reinicialização; a VM `PfsenseLigth-Lab` foi criada e iniciada. Ela usa geração 2, 2 vCPUs e disco dinâmico de 32 GiB. Foi criada com 8 GiB de RAM fixa e iniciada para instalação com **4 GiB**, devido à memória livre do host. Isso não valida desempenho de Celeron nem o orçamento final de 8 GiB. Secure Boot está desativado conforme a [documentação da Netgate](https://docs.netgate.com/pfsense/en/latest/recipes/virtualize-hyper-v.html).
 
-A instalação de **pfSense CE 2.9.2**, build `20261204-0514`, foi concluída e o console confirmou **Bootup complete** no sistema instalado. A VM estava com 4 GiB, 2 vCPUs, disco de 32 GiB e duas redes privadas. A revisão dos patches efetivamente aplicados continua pendente; o ARTEX ainda não foi instalado no guest.
+A instalação de **pfSense CE 2.9.2**, build `20261204-0514`, foi concluída e o console confirmou **Bootup complete** no sistema instalado. A VM estava com 4 GiB, 2 vCPUs, disco de 32 GiB e duas redes privadas. O agente nativo com o recorte ARTEX foi depois executado como `nobody`, em lote sintético: quatro registros, nenhum rejeitado e cinco intenções simuladas; nenhuma regra foi aplicada. A revisão dos patches efetivamente aplicados continua pendente. [Registro nativo](../NATIVE-VALIDATION.json).
 
 ## Criação e inicialização
 
@@ -24,8 +24,14 @@ O script rejeita ACLs adicionais ou divergentes e tenta desconectar a WAN se uma
 
 ## Console e menu do instalador
 
-`Invoke-LabMenu.ps1` usa **Windows PowerShell 5.1**, WMI e as APIs Hyper-V `Msvm_Keyboard`/thumbnail para operar apenas o guest FreeBSD. Não controla a interface do Windows. Possui sete ações enumeradas: `Snapshot` e seis teclas (`PageDown`, `Enter`, `Tab`, `Up`, `Down`, `Escape`). Cada tecla exige o SHA-256 de um frame previamente inspecionado e é recusada se a imagem mudou.
+`Invoke-LabMenu.ps1` usa **Windows PowerShell 5.1**, WMI e as APIs Hyper-V `Msvm_Keyboard`/thumbnail para operar apenas o guest FreeBSD. Não controla a interface do Windows. Possui oito ações enumeradas: `Snapshot`, seis teclas (`PageDown`, `Enter`, `Tab`, `Up`, `Down`, `Escape`) e `OpenShell` (opção fixa 8 do menu). Cada ação de entrada exige o SHA-256 de um frame previamente inspecionado e é recusada se a imagem mudou.
 
 `Grant-LabConsoleAccess.ps1` usa `Grant-VMConnectAccess` somente para o console desta VM. Isso não concede administração Hyper-V nem enumeração geral de VMs; a concessão não resolveu o acesso pela GUI neste PC. O controle do instalador foi feito pelas APIs do guest, sem ampliar a associação a grupos administrativos.
 
-Após revisar os patches, validar o componente FreeBSD sem privilégios, medir consumo e implementar coleta, persistência e helper local antes de testar bloqueio/reversão. A dashboard continua sintética. A mídia offline segue o plano de `OFFLINE-INSTALLATION.md`; nenhuma ISO offline está pronta.
+## Agente nativo em lote
+
+`Build-NativeLabMedia.ps1` executa os testes Go e `go vet`, compila o agente FreeBSD/amd64 sem CGO e cria uma ISO de dados sem boot, com fontes, licença, manifesto e fixtures. `Attach-NativeLabMedia.ps1` verifica a propriedade e o isolamento da VM antes de anexar a mídia. `Invoke-NativeLabDemo.ps1` exige um frame de console inspecionado, verifica hashes, copia arquivos root `0555`/`0444` e executa o lote como `nobody`. É uma ação fixa do operador; não é uma ferramenta disponível ao modelo analítico.
+
+O console confirmou `runtime: freebsd/amd64`, UID 65534, backend `fixture`, análise `accepted` e `applicationStatus: simulation_only`. A mídia foi desmontada e ejetada; o shell root foi encerrado e a VM permaneceu no menu com as duas redes privadas. `GOMEMLIMIT=64MiB` é apenas alvo flexível do Go. A configuração usa LAN sintética `192.168.10.0/24`, diferente da LAN real observada `192.168.1.0/24`; não houve ingestão de tráfego real. [Comandos e limites](../NATIVE-AGENT.md).
+
+Ainda é necessário revisar patches/kernel/backports, medir consumo e implementar coleta autenticada, persistência e helper local antes de testar bloqueio/reversão. A dashboard continua sintética. A ISO de dados atual não instala pfSense; a mídia offline segue o plano de `OFFLINE-INSTALLATION.md` e ainda não está pronta.

@@ -14,7 +14,8 @@ try {
  Set-VMFirmware -VMName $vm.Name -FirstBootDevice $disks[0] -ErrorAction Stop
  # The live installer still reads its ISO. Eject only after booting the installed OS.
  if ($EjectInstaller) { Set-VMDvdDrive -VMName $vm.Name -ControllerNumber $dvd[0].ControllerNumber -ControllerLocation $dvd[0].ControllerLocation -Path $null -ErrorAction Stop }
- for ($attempt=0; $attempt -lt 6; $attempt++) {
+ # Hyper-V may acknowledge the request before the DVD path is refreshed.
+ for ($attempt=0; $attempt -lt 30; $attempt++) {
   $currentDvd=@(Get-VMDvdDrive -VMName $vm.Name -ErrorAction Stop)
   if (-not $EjectInstaller -or ($currentDvd.Count -eq 1 -and [string]::IsNullOrEmpty([string]$currentDvd[0].Path))) { break }
   Start-Sleep -Milliseconds 500

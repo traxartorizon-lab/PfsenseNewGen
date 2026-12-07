@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "validationDate": "2026-12-07",
-  "status": "official_base_boot_verified_isolated",
+  "status": "official_base_and_native_fixture_verified_isolated",
   "productionApproved": false,
   "vm": {
     "name": "PfsenseLigth-Lab",
@@ -22,7 +22,22 @@
     "installedSystemBootVerified": true,
     "consoleBuildIdentifier": "20261204-0514",
     "installerMediaEjectedAfterVerifiedBoot": true,
-    "guestArtexInstalled": false
+    "guestArtexInstalled": true,
+    "guestArtexScope": "Recorte analítico e agente nativo em lote sintético, sem serviço nem conector pf.",
+    "nativeValidationRecord": "NATIVE-VALIDATION.json",
+    "nativeBatchExecutedUnprivileged": true,
+    "nativeEffectiveUid": 65534,
+    "nativeFixtureRecords": 4,
+    "nativeFixtureRejected": 0,
+    "nativeSimulatedBlocks": 5,
+    "nativeAnalysisStatus": "accepted",
+    "nativeApplicationStatus": "simulation_only",
+    "nativeDataIsoEjectedAfterExecution": true,
+    "rootShellClosedAfterExecution": true,
+    "serviceInstalled": false,
+    "actualLanCidr": "192.168.1.0/24",
+    "syntheticPolicyLanCidr": "192.168.10.0/24",
+    "realTrafficCollected": false
   },
   "media": {
     "localCopyVerified": true,
@@ -64,7 +79,8 @@
   },
   "remaining": [
     "Verificar patches, kernel e pacotes efetivamente instalados, e configurar credenciais antes de exposição.",
-    "Testar o analisador FreeBSD e implementar coleta autenticada, persistência e aplicação nativa de regras.",
-    "Produzir e ensaiar restauração offline; nenhuma ISO offline foi criada."
+    "Implementar coleta autenticada, persistência, reconciliação e aplicação nativa de regras; a execução FreeBSD atual usa somente fixtures em simulação.",
+    "Medir memória, latência, detecção e carga no hardware alvo; GOMEMLIMIT=64MiB não é teto rígido nem benchmark.",
+    "Produzir e ensaiar restauração offline; a ISO nativa criada contém dados, sem boot, e não é um instalador offline."
   ]
 }

@@ -5,7 +5,7 @@
   "scope": "Revisão datada de fontes primárias para o protótipo de política e o futuro pacote pfSense; não constitui inventário de uma instalação real nem auditoria de todos os CVEs.",
   "productionApproved": false,
   "zeroVulnerabilityGuarantee": false,
-  "researchMethod": "Leitura de páginas oficiais e texto de boletins. Nenhum clone, arquivo de release, binário, imagem Docker, amostra de malware ou instalador foi baixado ou executado.",
+  "researchMethod": "A revisão de avisos foi feita por leitura de páginas oficiais e texto de boletins. A preparação posterior baixou somente a toolchain Go oficial, com checksum conferido antes de extração e execução, registrada separadamente em TOOLCHAIN-VERIFICATION.json. Não foram obtidos amostras de malware, imagens Docker ou executores de pentest. A mídia Netgate já fornecida pelo usuário foi apenas verificada.",
   "selectedBaselines": {
     "pfsense": {
       "ce": "2.9.2",

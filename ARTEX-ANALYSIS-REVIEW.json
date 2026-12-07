@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "reviewDate": "2026-12-06",
   "language": "pt-BR",
-  "status": "architectural_review_only",
+  "status": "restricted_derivative_implemented_offline_pipeline",
   "fullSecurityAudit": false,
   "productionApproval": false,
-  "scope": "Inspeção pontual do snapshot preservado do ARTEX e do SDK Norma para planejar um recorte de análise defensiva de evidências. Este documento não comprova integração concluída, ausência de vulnerabilidades, isolamento efetivo em execução ou certificação de segurança.",
+  "scope": "Inspeção pontual do snapshot preservado do ARTEX e do SDK Norma e registro do recorte analítico derivado implementado neste repositório. O pipeline Node/Go usa fixtures offline, valida contexto e candidatos e admite somente intenções em simulação. Este documento não comprova detecção eficaz, operação no pfSense, ausência de vulnerabilidades ou certificação de segurança.",
   "upstream": {
     "repositoryMirror": "https://github.com/Hinln/ARTEX",
     "snapshotCommit": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
@@ -20,10 +20,12 @@
     "readOnlyRemoteTextAndMetadata": true,
     "repositoryCloned": false,
     "sourceArchiveDownloaded": false,
-    "upstreamSourceWrittenIntoProject": false,
+    "upstreamSourceWrittenIntoProject": true,
+    "sourceWrittenScope": "Padrão Compactor.compress/Complete adaptado com tipos locais e licença AGPL preservada; sem importar snapshot integral, SDK Norma ou executores.",
     "upstreamBinaryDownloaded": false,
     "upstreamCodeExecuted": false,
     "modelApiCalledDuringReview": false,
+    "paidModelApiCallsMade": false,
     "malwareSamplesObtained": false,
     "privateNetworkDataIncluded": false
   },
@@ -55,17 +57,26 @@
     {
       "id": "existing_completion_path_can_inform_minimal_cut",
       "observation": "O Compactor do ARTEX monta uma llm.CompletionRequest e chama o Provider.Complete para resumir contexto. O pedido examinado não fornece definições de ferramentas. O prompt de compactação pede identificação das evidências de origem e distinção entre observado e inferido.",
-      "interpretation": "Esse caminho é uma referência concreta para um recorte mínimo com o provedor de IA. O prompt de compactação de pentest não é uma política defensiva pronta, e suas instruções não garantem exatidão do resultado.",
+      "interpretation": "Esse caminho fundamenta o recorte mínimo agora implementado em artex-analysis. O prompt de compactação de pentest foi substituído por um prompt defensivo; o padrão de conclusão e a proveniência foram preservados. Instruções ao modelo não garantem exatidão do resultado.",
       "sources": ["artex_compaction_completion", "artex_compaction_provenance"]
     }
   ],
   "proposedMinimalAnalysisCut": {
-    "implementationRequired": true,
-    "preferredInvocation": "Construir um serviço restrito de análise que use a abstração de provedor e o padrão CompletionRequest/Provider.Complete já observado, sem iniciar ChatAgent, MainAgent, planner, worker, executor de pentest ou descoberta ativa.",
+    "implementationRequired": false,
+    "implementationStatus": "protótipo restrito implementado; serviço operacional ainda pendente",
+    "preferredInvocation": "A biblioteca e a CLI Go em artex-analysis usam tipos locais CompletionRequest e Completer.Complete, adaptados do caminho observado. Não iniciam ChatAgent, MainAgent, planner, worker, executor de pentest ou descoberta ativa. O componente usa somente a biblioteca padrão Go e não importa o SDK Norma.",
+    "localFiles": ["artex-analysis/analyst.go", "artex-analysis/openai.go", "artex-analysis/cmd/artex-analysis/main.go", "artex-analysis/NOTICE.md", "artex-analysis/LICENSE"],
+    "invocationModes": {
+      "offline": "--fixture-response lê uma resposta local sintética; não é resultado de IA.",
+      "remoteOptIn": "--openai exige OPENAI_API_KEY e ARTEX_LLM_MODEL; usa somente https://api.openai.com/v1/chat/completions.",
+      "withoutExplicitBackend": "provider_unavailable",
+      "liveModelCompatibilityValidated": false,
+      "paidCallsMade": false
+    },
     "requestBoundary": [
       "Fornecer somente evidências e contexto selecionados pela aplicação, sem definições de ferramentas executáveis.",
-      "Não criar dispatcher de chamadas de ferramentas; uma tentativa de chamada retornada pelo modelo deve ser rejeitada e auditada.",
-      "Validar a saída por schema restrito, tamanho, referências de evidência existentes e estado atual do ativo.",
+      "Não há dispatcher de chamadas de ferramentas; chamadas de ferramentas retornadas pelo provedor são rejeitadas. Auditoria persistente ainda precisa ser implementada.",
+      "Go valida formato e referências do pacote e da resposta; o ledger Node revalida evidências, digest, expiração, replay, política e vínculos atuais antes de admitir ações em simulação.",
       "Não tratar classificação ou confiança declarada pelo modelo como probabilidade calibrada de invasão.",
       "Não usar shell, WebFetch, MCP, scripts de usuário, captura MITM ou ferramentas de pentest no recorte de análise."
     ],
@@ -84,35 +95,53 @@
       "wanMbps": 100,
       "cpuClass": "Mini-PC Celeron; modelo exato ainda sujeito a dimensionamento",
       "analysisConcurrency": 1,
-      "remoteModelApi": "Backend inicial proposto; o modelo é configurável e precisa de avaliação antes de habilitação.",
+      "remoteModelApi": "Cliente OpenAI implementado e optativo; o modelo é configurável e precisa de avaliação antes de habilitação. Nenhuma chamada paga foi feita.",
       "largeLocalLlmRequired": false,
+      "analysisTimeoutSeconds": 20,
+      "goInputLimitBytes": 131072,
+      "goResponseLimitBytes": 65536,
+      "maxEventsPerPacket": 12,
+      "maxOutputTokens": 1500,
+      "demoGoMemoryTarget": "GOMEMLIMIT=64MiB; alvo do runtime, não teto rígido de RAM.",
       "boundedResourcesRequired": ["fila", "eventos por caso", "bytes e tokens por contexto", "tempo de chamada", "tentativas", "retenção", "memória", "taxa de análises"],
       "performanceMeasuredOnTargetHardware": false,
-      "fallback": "Falhas da API ou da análise preservam o funcionamento do firewall, IDS e políticas locais validadas. O encaminhamento de pacotes não aguarda inferência."
+      "fallback": "No pipeline de laboratório, a prevenção de assinaturas aprovadas é admitida antes da análise. Falha ou ausência do backend não remove essas intenções. O protótipo não encaminha pacotes nem controla firewall/IDS reais; redundância de provedores e modelo local ainda não existem."
     }
   },
+  "implementedHostPipeline": {
+    "normalizer": "lib/suricata.mjs seleciona campos EVE, rejeita identificadores inexatos e IPs inválidos e produz IDs estáveis. O canal fornecido pelo chamador delimita coletor, inicialização e interface, mas ainda não é autenticado.",
+    "immediatePrevention": "Somente assinaturas revisadas, direção/escopo permitidos e prova de sessão nas duas vias produzem eventos preventivos conhecidos antes da análise.",
+    "unknownAlertTriage": "Alertas desconhecidos podem gerar candidatos quando a tupla original é coerente e a sessão é bidirecional no escopo permitido. Candidato significa alvo elegível para análise, não confirmação de ataque. Alertas de rede não geram quarentena LAN.",
+    "privateLedger": "lib/analysis.mjs mantém IPs e templates de ação privados. Pacotes limitados contêm referências pseudonimizadas, IDs de evidência, candidatos e digest vinculado à política, revisão da fonte e vínculos relevantes.",
+    "roleSemantics": "No pacote analítico, sourcePort pertence a subjectRef e destinationPort a peerRef, independentemente da direção do pacote EVE.",
+    "decisionAdmission": "A saída só referencia candidatos existentes, ações e riscos oferecidos. O host rejeita replay, contexto alterado ou vencido e resolve endereços localmente. Benign/observe não libera contenção já admitida.",
+    "driver": "node analysis-demo.mjs ajusta apenas horários das fixtures sintéticas, executa o recorte Go offline e revalida a resposta no host. --openai é seleção remota explícita.",
+    "dashboard": "Continua sintética e desconectada deste pipeline.",
+    "notImplemented": ["sensor e ingestão autenticados", "conector pf/pfSense", "persistência e reconciliação", "sincronização DHCP/ARP/ND real", "fila e quotas de serviço", "redundância de inferência", "avaliação de detecção e desempenho no Celeron"]
+  },
   "contextAndDatasetRequirements": {
-    "contextAuthority": "O armazenamento local de evidências e inventário é a fonte dos fatos; o modelo recebe um recorte e não mantém a única cópia do contexto.",
+    "contextAuthority": "O ledger local em memória mantém as evidências e os mapeamentos de autoridade; o modelo recebe um recorte. Persistência e inventário de produção ainda não estão implementados.",
     "evidenceFields": ["ID estável", "coletor autenticado", "proveniência", "data de observação", "papel origem/destino/ativo", "interface", "associação atual do ativo", "eventos relacionados", "digest do contexto analisado"],
     "modelOutputRequirements": ["IDs de evidências existentes", "separação entre observação e inferência", "incerteza e lacunas", "referência à revisão do contexto", "nenhum alvo ou comando arbitrário"],
     "dataset": "Começar com eventos sintéticos e registros benignos anonimizados para medir falsos positivos, omissões, replay, mudança de IP, indisponibilidade e sobrecarga. Não há dataset de treino de produção nem avaliação de detecção concluída por esta revisão.",
-    "sensitiveData": "Reduzir e anonimizar o contexto enviado ao provedor; revisar retenção e condições do backend configurado. Segredos não devem aparecer nos prompts, respostas públicas ou logs.",
+    "sensitiveData": "O normalizador omite narrativas livres, payloads, URLs e credenciais; o pacote analítico usa referências pseudonimizadas em vez de IPs literais. Revisar retenção e condições do backend antes de habilitar a API. Pseudonimização não elimina todos os riscos de reidentificação.",
     "untrustedContent": "Texto de logs, nomes de ativos, URLs e conteúdo de rede são dados não confiáveis. Instruções embutidas nesses dados não adquirem autoridade sobre políticas, ferramentas ou firewall."
   },
   "firewallCapabilityBoundary": {
     "llmMayCallFirewall": false,
     "llmMayChooseShellCommands": false,
     "llmMayAlterAuthorizationPolicy": false,
-    "decisionPath": "O modelo produz uma análise referenciada. Um motor local resolve o ativo e a direção a partir das evidências, revalida o contexto e aplica somente ações permitidas pela política configurada.",
+    "decisionPath": "O modelo produz uma análise referenciada. O ledger local resolve endereços e direção, revalida o contexto e admite somente ações permitidas no motor de simulação. Não existe aplicação de regras reais.",
     "enforcementRequirements": ["TTL e limite de escopo", "limites de admissão", "proteção do gerenciamento", "validação IPv4/IPv6", "associação DHCP/ND vigente", "confirmação de aplicação", "encerramento seletivo de estados", "reversão e auditoria"],
     "simulationBoundary": "Um resultado de simulação não deve ser apresentado como bloqueio efetivamente aplicado. A integração de execução exige teste no pfSense/FreeBSD alvo."
   },
   "licenseReview": {
     "upstreamDeclaredLicense": "AGPL-3.0",
     "additionalReadmeStatementsPresent": true,
-    "reviewRequiredBeforeDerivativeDistribution": true,
+    "derivativeLicenseFilesPresent": true,
+    "distributionRequiresLicenseCompliance": true,
     "legalConclusionProvided": false,
-    "note": "O README examinado declara AGPL-3.0 e contém declarações adicionais de uso. Preservar proveniência e autoria e avaliar os arquivos LICENSE e avisos pertinentes antes de copiar, modificar ou distribuir código. Este documento registra a necessidade de revisão, sem concluir obrigações jurídicas ou compatibilidade de licenças.",
+    "note": "O README upstream declara AGPL-3.0 e contém declarações adicionais de uso. O derivado restrito em artex-analysis declara AGPL-3.0-only, inclui LICENSE integral e NOTICE.md com autoria, fonte fixa e modificações. A publicação requer preservar os avisos e cumprir a licença; este registro não fornece conclusão jurídica nem relicencia automaticamente os demais arquivos do projeto.",
     "sources": ["artex_readme_license", "artex_license"]
   },
   "references": {

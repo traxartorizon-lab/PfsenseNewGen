@@ -1,32 +1,78 @@
 {
   "schemaVersion": 1,
-  "integrationStatus": "planned_not_connected",
-  "purpose": "Integrar ARTEX para análise de logs, correlação de contexto e avaliação de possíveis ataques que possa alimentar decisões automáticas de contenção.",
+  "integrationStatus": "restricted_derivative_offline_pipeline",
+  "purpose": "Analisar evidências e contexto com um recorte restrito derivado do ARTEX, submetendo recomendações à validação local antes de admitir intenções de contenção em simulação.",
   "sourceReference": {
     "snapshot": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
     "url": "https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9",
-    "sourceImported": false,
+    "sourceImported": true,
+    "sourceImportScope": "Adaptação do padrão Compactor.compress/Complete com tipos locais; LICENSE preservada e proveniência em artex-analysis/NOTICE.md.",
+    "fullSnapshotImported": false,
+    "normaSdkImported": false,
     "sourceSecurityAuditCompleted": false
   },
+  "implementation": {
+    "goModule": "artex-analysis",
+    "goVersionDeclared": "1.27.0",
+    "externalModuleDependencies": [],
+    "license": "AGPL-3.0-only",
+    "normalizer": "lib/suricata.mjs",
+    "contextAndDecisionValidator": "lib/analysis.mjs",
+    "offlineDriver": "analysis-demo.mjs",
+    "operatingMode": "simulation_only",
+    "realFirewallActionsApplied": false,
+    "dashboardConnectedToPipeline": false
+  },
   "analysisRequirements": {
-    "inputs": ["normalized_events", "evidence_ids", "asset_context", "recent_activity", "active_containment"],
-    "outputs": ["classification", "referenced_evidence_ids", "suspected_actor_role", "recommended_policy_action", "uncertainty"],
+    "inputs": ["bounded_normalized_evidence", "evidence_ids", "pseudonymous_subject_and_peer_refs", "host_selected_candidates", "context_digest", "expiry"],
+    "outputs": ["classification", "referenced_evidence_ids", "candidate_id", "offered_action_and_risk", "reason", "summary", "packet_id_and_digest"],
+    "localPrivateContext": ["literal_addresses", "candidate_action_templates", "normalizer_revision", "policy_fingerprint", "relevant_asset_binding_generations"],
     "humanApprovalRequiredPerEvent": false,
     "localPolicyValidationRequired": true,
     "arbitraryTargetSelectionAllowed": false,
     "agentToolsAllowed": [],
     "shellAllowed": false,
     "offensiveExecutionAllowed": false,
-    "directFirewallCredentialsAllowed": false
+    "directFirewallCredentialsAllowed": false,
+    "knownReviewedSignaturesPreventBeforeAnalysis": true,
+    "unknownAlertsMayOfferCandidates": "Somente com tupla original coerente, escopo permitido e contadores nas duas vias; não equivale a invasão confirmada.",
+    "networkAlertsMayCreateLanQuarantine": false,
+    "revalidateBeforeAdmission": ["evidence_scope", "allowed_action_and_risk", "digest", "expiry", "replay", "current_policy", "relevant_asset_bindings"],
+    "benignDecisionMayReleaseExistingBlocks": false
+  },
+  "inferenceBackends": {
+    "offlineFixture": {
+      "implemented": true,
+      "flag": "--fixture-response",
+      "realModelResult": false,
+      "networkRequired": false
+    },
+    "openai": {
+      "clientImplemented": true,
+      "explicitOptInFlag": "--openai",
+      "requiredEnvironment": ["OPENAI_API_KEY", "ARTEX_LLM_MODEL"],
+      "fixedEndpoint": "https://api.openai.com/v1/chat/completions",
+      "paidCallsMade": false,
+      "modelCompatibilityValidatedWithLiveApi": false,
+      "providerRedundancyImplemented": false
+    },
+    "localModelImplemented": false
   },
   "resourceProfile": {
     "ramGiB": 8,
     "wanMbps": 100,
     "largeLocalLlmPlanned": false,
     "originalFullStackApproved": false,
-    "inferenceBackendCandidates": ["OpenAI API", "small local model after hardware validation"],
-    "fallback": "Existing deterministic block-first policies continue without ARTEX or the inference backend."
+    "analysisConcurrencyPerInstance": 1,
+    "analysisTimeoutSeconds": 20,
+    "maxPacketBytesGo": 131072,
+    "maxResponseBytesGo": 65536,
+    "maxEventsPerPacket": 12,
+    "maxOutputTokens": 1500,
+    "demoGoMemoryTarget": "64MiB via GOMEMLIMIT; não é teto rígido de RAM do processo ou do conjunto.",
+    "performanceMeasuredOnTargetHardware": false,
+    "fallback": "No simulador, intenções preventivas locais já admitidas não aguardam a análise nem dependem da disponibilidade da API. O conector de firewall ainda não existe."
   },
-  "notImplemented": ["ARTEX defensive adaptation", "actual ARTEX endpoint/client", "authenticated ingestion", "analysis result validation", "pfSense enforcement connector"],
-  "notes": "This file records design requirements only. It does not define or claim an existing ARTEX analysis mode, environment flag, API endpoint, or active integration."
+  "notImplemented": ["sensor e ingestão autenticados", "conector de aplicação e confirmação pf/pfSense", "persistência e reconciliação após reinício", "sincronização real de DHCP/ARP/ND", "fila e quotas de serviço", "redundância de provedores ou modelo local", "dashboard ligada ao pipeline", "avaliação de detecção e desempenho no hardware alvo"],
+  "notes": "A implementação é um derivado restrito com pipeline de laboratório; não é o ARTEX completo, um endpoint defensivo encontrado no upstream ou um pacote pfSense operacional. O driver offline não faz chamada paga e não aplica bloqueios reais. Não há garantia de ausência de CVEs."
 }

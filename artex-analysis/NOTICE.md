@@ -1,0 +1,13 @@
+# Proveniência do recorte analítico
+
+Este componente adapta o padrão de invocação de `Compactor.compress` do ARTEX 0.3.15, originalmente desenvolvido por Autumn-27 e preservado no commit `e6ec56999175509551a1e43a3ee3b053d0941bd9` de Hinln/ARTEX. A adaptação mantém a sequência de prompt controlado pelo host, contexto serializado com referências de evidência, resposta limitada e chamada `Complete`.
+
+Fonte imutável: https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/compaction.go#L514-L529
+
+Modificações para este projeto, em 06/12/2026: tipos locais independentes, prompt defensivo, entrada pseudonimizada, candidatos de contenção fornecidos pelo host, validação estrita de saída e proveniência, expiração, limite de concorrência, budgets de contexto/resposta, transporte OpenAI novo usando apenas a biblioteca padrão Go e CLI opt-in. O pacote não importa o SDK Norma, o pacote `agent` original, ferramentas, shell, MCP, scanners, stores ou banco de dados do ARTEX. Não há loop de execução de ferramentas nem acesso ao firewall.
+
+O código deste diretório é oferecido sob GNU Affero General Public License versão 3, conforme o arquivo `LICENSE` copiado integralmente do snapshot ARTEX acima. A adaptação e sua proveniência não equivalem à execução integral do ARTEX original, a uma auditoria completa de segurança ou à comprovação de qualidade de detecção.
+
+O backend remoto só é selecionado explicitamente com `--openai`, exige `OPENAI_API_KEY` e `ARTEX_LLM_MODEL`, e envia apenas ao endpoint fixo `https://api.openai.com/v1/chat/completions`. Sem backend explícito, a CLI retorna `provider_unavailable`. `--fixture-response` usa um arquivo local para teste sem rede. O arquivo de teste não é uma chamada ao ARTEX original nem um resultado real de IA.
+
+O digest é um vínculo opaco calculado e armazenado pelo host. Este componente exige que a resposta o repita; o host continua responsável por verificar a integridade canônica do pacote, as evidências atuais, os vínculos do ativo e a política antes de qualquer ação. Nenhuma classificação do modelo é uma autorização de execução.

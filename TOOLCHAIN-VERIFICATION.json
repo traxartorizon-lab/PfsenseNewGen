@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-06",
+  "status": "local_toolchain_verified",
+  "productionApproved": false,
+  "purpose": "Compilar e testar o recorte analítico local; esta preparação não valida o pacote pfSense nem executa o ARTEX original.",
+  "toolchain": {
+    "name": "Go",
+    "version": "1.27.4",
+    "platform": "windows/amd64",
+    "versionCommandOutput": "go version go1.27.4 windows/amd64",
+    "relativeExecutable": ".tools/go1.27.4/go/bin/go.exe",
+    "globalInstallationPerformed": false,
+    "globalEnvironmentChanged": false
+  },
+  "archive": {
+    "basename": "go1.27.4.windows-amd64.zip",
+    "downloadUrl": "https://go.dev/dl/go1.27.4.windows-amd64.zip",
+    "checksumSource": "https://go.dev/dl/",
+    "sizeBytes": 79077744,
+    "algorithm": "SHA-256",
+    "expectedSha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+    "actualSha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+    "matchesOfficialChecksum": true,
+    "checksumRecheckedBeforeExtraction": true,
+    "readHandleHeldDuringRecheckValidationAndExtraction": true
+  },
+  "extraction": {
+    "relativeDestination": ".tools/go1.27.4/",
+    "entriesValidated": 15659,
+    "expandedBytes": 247362647,
+    "allTargetsValidatedInsideDestination": true,
+    "topLevelDirectoryRequired": "go/",
+    "traversalRootedAndAlternateStreamPathsRefused": true,
+    "linkEntriesRefused": true,
+    "caseInsensitiveDuplicateTargetsRefused": true,
+    "existingDestinationOverwriteAllowed": false,
+    "maximumExpandedBytes": 2147483648,
+    "maximumEntryBytes": 134217728,
+    "maximumEntries": 100000
+  },
+  "executionBoundary": {
+    "onlyCommandExecuted": "go version",
+    "projectCodeExecuted": false,
+    "thirdPartyModulesDownloaded": false,
+    "artexUpstreamDownloadedOrExecuted": false,
+    "settingsAppliedOnlyToTheVerificationProcess": {
+      "GOTOOLCHAIN": "local",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOCACHE": ".tools/go-cache",
+      "GOPATH": ".tools/go-path",
+      "GOMODCACHE": ".tools/go-mod-cache"
+    },
+    "notes": "Reaplicar estas variáveis no processo de build/test. Elas não foram persistidas no ambiente global. Os artefatos em .tools ficam fora do versionamento."
+  },
+  "securityReleaseReference": {
+    "source": "https://go.dev/doc/devel/release",
+    "releaseDate": "2026-11-10",
+    "securityFixAreasReportedByVendor": ["cgo", "go command", "compiler", "linker", "net/http"],
+    "latestStableVerifiedAtReview": true
+  },
+  "limitations": [
+    "Integridade frente ao checksum do fornecedor não certifica ausência de malware ou vulnerabilidades.",
+    "Não foi verificada uma assinatura destacada do arquivo.",
+    "Esta etapa executou somente go version; testes, compilação do módulo e validação no FreeBSD/pfSense são etapas separadas.",
+    "A versão e os avisos oficiais precisam ser revistos no momento de uma implantação futura."
+  ]
+}

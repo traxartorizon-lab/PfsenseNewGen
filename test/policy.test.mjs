@@ -39,6 +39,19 @@ function host(overrides = {}) {
   };
 }
 
+test('host action subsets can narrow containment and cannot widen detector authority', () => {
+  const narrow = engine();
+  const accepted = narrow.ingest(external(), collector, NOW, { onlyActions: ['block_destination'] });
+  assert.equal(accepted.status, 'would_block');
+  assert.deepEqual(accepted.actions.map(x => x.action), ['block_destination']);
+  for (const options of [null, [], { onlyActions: [] }, { onlyActions: ['quarantine_host'] },
+    { onlyActions: ['block_source', 'block_source'] }, { onlyActions: 'block_source' }]) {
+    const current = engine();
+    assert.equal(current.ingest(external(), collector, NOW, options).reason, 'invalid_action_subset');
+    assert.equal(current.snapshot(NOW).activeBlocks.length, 0);
+  }
+});
+
 function expectRejected(result, reason) {
   assert.equal(result.status, 'rejected');
   assert.equal(result.reason, reason);

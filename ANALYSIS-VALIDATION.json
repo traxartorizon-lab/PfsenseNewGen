@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "validationDate": "2026-12-07",
+  "status": "offline_pipeline_validated",
+  "productionApproved": false,
+  "node": {
+    "runnerVersion": "24.22.3",
+    "command": "node --test",
+    "testsPassed": 103,
+    "testsFailed": 0,
+    "scope": ["policy", "IP validation", "bounded input", "dashboard model", "Suricata normalization", "context ledger", "EVE-analysis integration"],
+    "runnerLimitations": "Somente simulação offline sintética; atualizar o runtime antes de habilitar chamadas reais. Ver SECURITY-NODE.json."
+  },
+  "go": {
+    "toolchain": "go1.27.4 windows/amd64",
+    "testCommand": "go test -count=1 ./...",
+    "testsPassed": 16,
+    "testsFailed": 0,
+    "vetCommand": "go vet ./...",
+    "vetPassed": true,
+    "externalModuleDependencies": [],
+    "moduleDownloadsEnabled": false,
+    "builds": [
+      { "target": "windows/amd64", "passed": true, "sizeBytes": 10455552, "execution": "offline synthetic demonstration" },
+      { "target": "freebsd/amd64", "passed": true, "sizeBytes": 10235815, "execution": "not executed on FreeBSD or pfSense" }
+    ],
+    "scope": ["strict packet and decision decoding", "candidate and evidence linkage", "tool and refusal rejection", "expiry", "concurrency", "fixed OpenAI request transport", "ambiguous HTTP envelope rejection"]
+  },
+  "endToEnd": {
+    "command": "node analysis-demo.mjs",
+    "dataSource": "four synthetic EVE observations, explicitly retimed to local demonstration clock",
+    "backend": "offline_fixture",
+    "responseGeneratedByModel": false,
+    "analysisResult": "accepted",
+    "finalSimulatedBlockEntries": 5,
+    "knownSignaturesPreventedBeforeAnalysis": true,
+    "realFirewallActionsApplied": false,
+    "openAIRequestsMade": 0
+  },
+  "securityPropertiesExercised": [
+    "Model output cannot select new IPs, commands, TTLs, evidence IDs or unauthorized action/risk combinations.",
+    "Relevant policy, source revision, binding, expiry or digest changes reject delayed decisions.",
+    "All findings pass validation before atomic in-memory admission; rejected batches do not partially contain.",
+    "Replay does not renew an existing evidence action, and benign analysis does not release containment.",
+    "Private authorization maps and input/output cloning prevent widening through returned context references.",
+    "HTTP envelope duplicates and case aliases cannot erase tool calls, refusal or incomplete status."
+  ],
+  "remainingValidation": [
+    "Paid API/model compatibility and detection accuracy have not been tested.",
+    "No authenticated live collector, native pf enforcement, restart persistence or provider failover is implemented.",
+    "Dashboard is synthetic and disconnected from this pipeline; visual browser review remains pending.",
+    "Resource limits are configuration budgets, not measured RAM/throughput guarantees for Celeron hardware.",
+    "Operator reports Hyper-V enabled with restart pending; guest creation awaits reboot and service verification. Script syntax and read-only plan do not prove a running guest.",
+    "No offline ISO, restored disk image or offline installation has been produced or tested."
+  ],
+  "primaryApiReferences": [
+    "https://developers.openai.com/api/docs/guides/structured-outputs",
+    "https://developers.openai.com/api/docs/guides/your-data"
+  ]
+}

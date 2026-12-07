@@ -1,0 +1,12 @@
+{
+  "lanCidrs": ["192.168.10.0/24", "fd42:10::/64"],
+  "wanInterfaces": ["wan"],
+  "internalInterfaces": ["lan"],
+  "collectors": {
+    "suricata-lab": { "interfaces": ["wan", "lan"] }
+  },
+  "rules": [
+    { "signatureId": 9000001, "gid": 1, "rev": 1, "direction": "to_server", "actor": "flow_client", "detector": "external_attack", "risk": "suspected", "protocol": "TCP" },
+    { "signatureId": 9000002, "gid": 1, "rev": 1, "direction": "to_client", "actor": "flow_server", "detector": "suspicious_destination", "risk": "high", "protocol": "TCP" }
+  ]
+}

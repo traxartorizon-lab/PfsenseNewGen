@@ -1,22 +1,29 @@
-# pfSense Ligth — protótipo de política
+# pfSense Ligth — política defensiva e análise restrita
 
 Simulação local de uma política defensiva que prioriza bloquear suspeitas, conforme a preferência escolhida para o projeto. O objetivo futuro é executar coleta, decisão e contenção no próprio pfSense, sem exigir um SIEM.
 
 **Este repositório ainda não é um pacote pfSense e não bloqueia tráfego.** Ele recebe eventos sintéticos, valida o escopo e produz decisões e um plano declarativo. Esse plano **não é uma configuração importável** do pfSense.
 
-Ainda não há sensores, ingestão de rede autenticada, conector `pf`/pfSense, chamada de API de IA, modelo local, persistência ou reconciliação após reinício. Os nomes e níveis dos detectores chegam no evento; o protótipo não descobre uma invasão nem calcula sua classificação.
+O protótipo já conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. A demonstração usa dados e resposta analítica sintéticos. Existe um cliente OpenAI optativo, mas nenhuma chamada paga foi feita nesta implementação. Ainda faltam sensor e ingestão autenticados, conector `pf`/pfSense, modelo local, persistência e reconciliação após reinício.
 
 ## ARTEX como analisador de logs e decisões
 
-O requisito do projeto é integrar **ARTEX como componente analítico** para correlacionar logs e contexto, avaliar possíveis ataques e produzir classificações e recomendações estruturadas que possam acionar a contenção automática. A comunicação com um modelo OpenAI é um backend de inferência possível desse componente, não substitui a integração com ARTEX.
+O diretório `artex-analysis` contém um **recorte analítico derivado do ARTEX**, adaptado do caminho de conclusão de contexto de `Compactor.compress` no ARTEX 0.3.15, snapshot `e6ec56999175509551a1e43a3ee3b053d0941bd9`. Ele preserva o padrão de prompt controlado pelo host, contexto serializado, resposta limitada e chamada `Complete`, com tipos locais e um prompt defensivo. Usa somente a biblioteca padrão do Go, sem importar o SDK Norma. A autoria, as modificações e a licença AGPL-3.0 estão registradas em `artex-analysis/NOTICE.md` e `artex-analysis/LICENSE`. [Trecho de referência preservado](https://github.com/Hinln/ARTEX/blob/e6ec56999175509551a1e43a3ee3b053d0941bd9/agent/compaction.go#L514-L529).
 
-O snapshot preservado do ARTEX 0.3.15 (`e6ec56999175509551a1e43a3ee3b053d0941bd9`) será uma referência para revisão e adaptação. Ele é originalmente um sistema de pentest; não se presume a existência de um modo, flag ou endpoint pronto de análise defensiva. Nenhum código ou executor externo desse snapshot foi incluído neste repositório.
+O componente não inicia os agentes, ferramentas de pentest, shell, MCP, scanners, banco ou interface do ARTEX original. Não possui acesso ao firewall nem um executor de ferramentas. Não é a execução integral do ARTEX nem um modo defensivo pronto encontrado no projeto original. `ARTEX-ANALYSIS-REVIEW.json` registra a inspeção arquitetural e os limites da adaptação; essa revisão não é uma auditoria completa de segurança ou de qualidade da detecção.
 
-A integração deverá operar sem ferramentas de ataque, shell ou execução de comandos escolhidos pelo modelo. O ARTEX receberá evidências selecionadas e identificadores de ativos; sua saída precisará referenciar essas evidências. O serviço local revalidará direção, endereço, vínculo do ativo, validade temporal e política antes de aplicar uma contenção. Essa validação permite execução automática conforme a política escolhida, sem exigir aprovação humana para cada ocorrência. Se o analisador ou a API estiverem indisponíveis, as regras locais continuarão autônomas.
+O backend OpenAI só é selecionado com `--openai`, exige `OPENAI_API_KEY` e `ARTEX_LLM_MODEL` e usa o endpoint fixo da API. A seleção de um modelo compatível com o schema e os limites precisa ser validada antes de habilitar chamadas. Sem seleção explícita de backend, a CLI Go retorna `provider_unavailable`; `--fixture-response` lê uma resposta local de teste. O código impõe uma análise simultânea por instância, prazo de 20 segundos, limites de entrada/saída e rejeição de chamadas de ferramentas. Esses limites não constituem uma medição de memória, custo ou latência no equipamento alvo.
 
-**Estado atual: integração ARTEX ainda não implementada.** O perfil de 8 GB exige validar uma adaptação leve antes de incluir os serviços e dependências do projeto original. O contrato de intenção está em `config/artex-analysis-plan.json`; ele não configura um servidor ARTEX existente. [Código de referência preservado](https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9).
+### Pipeline de evidências e decisões
 
-`ARTEX-ANALYSIS-REVIEW.json` registra a inspeção arquitetural de caminhos concretos. O assistente original inclui ferramentas padrão e permissões de execução; remover ferramentas pelo catálogo da interface não demonstra isolamento. O recorte analítico deverá ser separado e testado, com contexto e referências de evidência e sem executor de pentest. A inspeção não constitui auditoria de segurança completa nem integração concluída.
+1. `lib/suricata.mjs` normaliza alertas EVE, preserva IDs exatos e produz IDs estáveis por coletor, inicialização do sensor, interface, horário e sessão. Só campos selecionados entram na evidência; payloads, credenciais, URLs e a narrativa livre da assinatura ficam de fora. A interface vem do canal fornecido pelo chamador. Isso ainda não autentica o sensor.
+2. Uma assinatura explicitamente aprovada em `config/suricata-lab.json`, com direção e atribuição válidas e contadores de sessão nas duas vias, pode gerar intenção preventiva imediatamente, antes da análise. Alertas desconhecidos com a mesma prova e uma tupla original coerente podem oferecer candidatos para triagem; sua presença não confirma invasão. Alerta unilateral ou sem atribuição suficiente não oferece esses candidatos. Alertas de rede não fabricam quarentena de um ativo LAN.
+3. `lib/analysis.mjs` mantém evidências e mapeamentos privados em memória. O pacote analítico usa referências pseudonimizadas de sujeitos e pares, evidências e candidatos permitidos; não envia IPs literais. Seu digest vincula o pacote à política, à revisão da normalização e ao contexto local de identidade. Nas informações de sinal, `sourcePort` pertence a `subjectRef` e `destinationPort` a `peerRef`, inclusive quando a direção do pacote observado está invertida.
+4. O analisador responde com IDs de evidências e candidatos, ação e risco dentre os oferecidos. O host revalida digest, prazo, replay, política, vínculos do ativo e escopo antes de admitir as ações no simulador. Uma resposta não escolhe IPs, TTLs ou comandos arbitrários. Alteração relevante de identidade DHCP invalida o contexto anterior. A classificação `benign` ou a ação `observe` não liberam bloqueios existentes.
+
+O contexto, as evidências e os candidatos são limitados em tamanho e quantidade. Essa base ainda não correlaciona automaticamente todo o histórico de uma rede, não mede falsos positivos e não possui dataset de detecção validado. A aprovação humana por ocorrência não é exigida pela política: a fronteira de autorização é a validação local. Indisponibilidade ou resposta inválida da análise não impedem as intenções preventivas locais já admitidas. Não há redundância de provedores ou modelo local implementada.
+
+`config/artex-analysis-plan.json` registra o estado e as próximas lacunas. O caminho completo pode ser exercitado com `analysis-demo.mjs`, ainda em simulação.
 
 ## Dashboard NOC demonstrativa
 
@@ -26,7 +33,7 @@ A interface oferece mapa ilustrativo dos fluxos entre IP observado, gateway e at
 
 O fluxo ilustrativo respeita a política de bloquear primeiro: uma intenção preventiva é solicitada antes da leitura ARTEX de exemplo. Os segundos demonstrados são etapas fictícias, não uma medição ou promessa de latência. Solicitação, confirmação simulada e falha simulada aparecem como estados distintos. Uma falha não é contabilizada como contenção ativa. A interface não modifica a administração do pfSense nem aplica regras.
 
-**Todos os dados são sintéticos e o ARTEX está desconectado.** O mapa representa uma topologia, sem geolocalização real. A página não recebe logs, chamadas de modelos, telemetria, sessões administrativas ou credenciais. O contrato da futura integração está em `config/dashboard-contract.json` e exige origem dos dados, autorização, distinção entre intenção e ação confirmada e indicação de dados desatualizados.
+**Todos os dados da dashboard são sintéticos; ela ainda não está ligada ao pipeline EVE/ARTEX.** O mapa representa uma topologia, sem geolocalização real. A página não recebe logs, chamadas de modelos, telemetria, sessões administrativas ou credenciais. O contrato da futura integração está em `config/dashboard-contract.json` e exige origem dos dados, autorização, distinção entre intenção e ação confirmada e indicação de dados desatualizados.
 
 Os testes automatizados exercitam o modelo de apresentação, filtros, séries, prazos, deduplicação e referências dos elementos. A renderização e os controles em navegador ainda precisam de conferência manual; não houve validação visual automática desta versão.
 
@@ -54,6 +61,53 @@ node cli.mjs config/lab.json fixtures/suspicions.jsonl
 ```
 
 Os atalhos equivalentes são `npm test` e `npm run demo`. O primeiro comando executa os testes encontrados pelo Node; a quantidade e o resultado aparecem na saída. A demonstração escreve JSONL no terminal: primeiro `rule_plan`, depois uma decisão por evento e, ao final, `snapshot`.
+
+### Testar e compilar o componente Go
+
+O módulo declara Go **1.27.0** em `artex-analysis/go.mod`, sem dependências externas. Use um toolchain instalado e revisado; `GOTOOLCHAIN=local` impede obtenção automática de outro toolchain e `GOPROXY=off` desabilita o proxy de módulos. Na raiz, em PowerShell no Windows:
+
+```powershell
+Push-Location .\artex-analysis
+$env:GOTOOLCHAIN = 'local'
+$env:GOPROXY = 'off'
+go test ./...
+go vet ./...
+go build -trimpath -o artex-analysis.exe ./cmd/artex-analysis
+Pop-Location
+```
+
+Para gerar o artefato FreeBSD/amd64, execute os comandos abaixo em uma sessão PowerShell dedicada de build, a partir da raiz. A compilação cruzada não executa testes nem demonstra compatibilidade com uma instalação pfSense:
+
+```powershell
+Push-Location .\artex-analysis
+$env:GOTOOLCHAIN = 'local'
+$env:GOPROXY = 'off'
+$env:GOOS = 'freebsd'
+$env:GOARCH = 'amd64'
+$env:CGO_ENABLED = '0'
+go build -trimpath -o artex-analysis-freebsd-amd64 ./cmd/artex-analysis
+Pop-Location
+```
+
+### Demonstração EVE → contexto → ARTEX → política
+
+Depois de compilar o binário para o sistema em uso, execute na raiz:
+
+```powershell
+node analysis-demo.mjs
+```
+
+O atalho é `npm run analysis:demo`. A demonstração ajusta **somente os horários das fixtures sintéticas** ao relógio atual, normaliza EVE, admite as intenções preventivas conhecidas, monta um pacote e chama o binário Go com uma resposta de teste local. O resultado passa pela validação do host antes do snapshot final. Ela cria `.tools/analysis-demo/response.json`, fora do versionamento. O resultado não vem de um modelo e o comando não faz chamada à API.
+
+`node analysis-demo.mjs --openai` substitui a resposta de teste pelo backend remoto explicitamente. Esse comando pode gerar cobrança e exige as duas variáveis de ambiente descritas acima; não foi executado nesta implementação. Antes desse uso, atualize o runtime conforme `SECURITY-NODE.json` e reveja o boletim pendente. As credenciais ficam fora dos arquivos de configuração e do repositório. Não há instrução para usar uma assinatura do ChatGPT como credencial de API.
+
+O cliente envia `store: false`, mas isso não garante retenção zero: controles de monitoramento de abuso e de cache da API têm regras próprias. A compatibilidade do modelo com Chat Completions e Structured Outputs deve ser conferida; modelos fine-tuned podem rejeitar os limites de arrays usados neste schema. [Formato de resposta](https://developers.openai.com/api/docs/guides/structured-outputs), [controles de dados](https://developers.openai.com/api/docs/guides/your-data).
+
+## Laboratório e instalação offline
+
+O laboratório escolhido é uma VM isolada neste PC. `lab/New-IsolatedLab.ps1` produz um plano por padrão; `-Apply` cria somente uma VM nova com duas redes privadas, sem uplink, NAT, bridge, inicialização automática ou alteração das interfaces físicas. Consulte [lab/README.md](lab/README.md) para os pré-requisitos e o limite desse isolamento.
+
+A ISO Netgate fornecida continua intacta. O instalador oficial depende de Internet e não inclui os pacotes de instalação. O caminho inicial para reinstalação offline será uma imagem de disco de uma base oficial instalada e validada, com restauração ensaiada sem rede. Uma ISO própria completa é uma segunda etapa de engenharia, ainda não construída nem validada. O escopo e as condições de aceitação estão em [OFFLINE-INSTALLATION.md](OFFLINE-INSTALLATION.md).
 
 Uma decisão `would_block` e `applicationStatus: "simulation_only"` representam intenção de bloqueio. Nenhuma regra foi aplicada, nenhuma conexão foi encerrada e nenhum equipamento foi isolado.
 
@@ -125,15 +179,16 @@ O perfil registrado é uma premissa de projeto, não uma medição de desempenho
 
 O orçamento inicial propõe um agente leve, filas e histórico limitados, um único IDS com regras seletivas e prioridade de recursos para o firewall. Como alvo preliminar a medir, reservar pelo menos 2 GiB de folga e buscar consumo do agente inferior a 256 MiB; esses valores não são limites implementados nem resultados de benchmark. A memória do IDS deve ser dimensionada após escolher suas regras e medir a carga.
 
-Não está previsto LLM grande nesse Celeron. Uma futura API de IA poderá analisar eventos agregados de forma assíncrona, enquanto as políticas locais continuam autônomas. Atualmente não existe chamada de IA nem redundância de modelos. O protótipo também não demonstra que o equipamento sustentará 100 Mb/s com IDS, VPN e todos os serviços habilitados.
+Não está previsto LLM grande nesse Celeron. O recorte atual pode solicitar análise remota de um contexto limitado, enquanto as políticas locais continuam autônomas. O driver demonstra um processo de análise e configura `GOMEMLIMIT=64MiB` como alvo do runtime Go; isso não é um teto rígido do processo nem do conjunto Node/Go/IDS. Ainda faltam fila de serviço, redundância de modelos e medições no hardware alvo. O protótipo não demonstra que o equipamento sustentará 100 Mb/s com IDS, VPN e todos os serviços habilitados.
 
 ## Próxima etapa operacional
 
-1. Tornar a mídia original acessível, conferir o artefato e seu SHA-256 contra o checksum oficial correspondente, preservando a distinção entre arquivo comprimido e imagem descomprimida.
-2. Revisar os patches de Node.js após sua publicação e atualizar o runtime e `SECURITY-NODE.json` antes de habilitar qualquer serviço dependente dele.
-3. Inventariar a edição/build, kernel, patches e pacotes realmente instalados no pfSense; resolver as pendências de aplicabilidade e de correção registradas em `SECURITY-BASELINE.json`.
-4. Construir o pacote compatível com essa base e implementar o conector de aplicação, confirmação, reversão e encerramento seletivo de estados.
-5. Implementar sensores confiáveis, ingestão autenticada, acompanhamento de vínculos/gerações e persistência com reconciliação após reinício.
-6. Validar recuperação administrativa, NAT, IPv4/IPv6, expiração, reinício e carga no equipamento Celeron antes de qualquer uso em produção.
+1. Revisar os patches de Node.js após sua publicação e atualizar o runtime e `SECURITY-NODE.json` antes de habilitar qualquer serviço dependente dele; revisar também o toolchain Go escolhido.
+2. Inventariar a edição/build, kernel, patches e pacotes realmente instalados no pfSense; resolver as pendências de aplicabilidade e de correção registradas em `SECURITY-BASELINE.json`.
+3. Construir o pacote compatível com essa base e implementar o conector de aplicação, confirmação, reversão e encerramento seletivo de estados.
+4. Implementar sensores confiáveis, ingestão autenticada, acompanhamento de vínculos/gerações e persistência com reconciliação após reinício.
+5. Avaliar as análises com dados benignos anonimizados, falsos positivos e falhas do provedor; definir fila, quotas, retenção e eventual redundância antes de habilitar a API.
+6. Conectar a dashboard a dados autenticados e preservar a distinção entre intenção, aplicação confirmada, falha e dado desatualizado.
+7. Validar recuperação administrativa, NAT, IPv4/IPv6, expiração, reinício e carga no equipamento Celeron antes de qualquer uso em produção.
 
-A IA é uma integração posterior e não precisa autorizar cada pacote ou cada bloqueio local. Os testes deste repositório verificam a política e a leitura limitada de arquivos em simulação; não substituem testes de tráfego, atualização ou reinício no pfSense. Nenhum link de repositório remoto ou validação de mídia é presumido por este documento.
+A análise não autoriza cada pacote ou cada bloqueio local. Os testes verificam os contratos de normalização, contexto, resposta analítica e política em simulação; não substituem testes de tráfego, atualização ou reinício no pfSense. Não houve chamada paga, aplicação de regra real ou certificação de ausência de vulnerabilidades.

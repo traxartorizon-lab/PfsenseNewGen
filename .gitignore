@@ -13,3 +13,15 @@ coverage/
 artifacts/
 .git-sha1-backup/
 .git256-pending/
+.tools/
+artex-analysis/artex-analysis.exe
+artex-analysis/artex-analysis-freebsd-amd64
+lab/vm/
+*.vhd
+*.vhdx
+*.qcow2
+*.vmdk
+*.ova
+*.ovf
+*.txz
+*.pkg

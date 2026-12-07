@@ -1,10 +1,10 @@
 {
   "reviewDate": "2026-12-06",
-  "scope": "Somente o simulador de desenvolvimento; Node.js não foi escolhido como runtime do futuro pacote pfSense.",
+  "scope": "Simulador, normalização de EVE e host de validação do laboratório. Node.js não foi escolhido como runtime do futuro pacote pfSense.",
   "thirdPartyDependencies": [],
   "supportedDevelopmentBaselines": ["Node.js 24.23.0 LTS ou correção posterior da linha 24", "Node.js 26.14.0 LTS ou correção posterior da linha 26"],
   "bundledOfflineTestRunner": "24.22.3",
-  "bundledRunnerNotes": "Contém correções publicadas em 11/11/2026. Usado apenas em simulação local com dados sintéticos e sem listeners, chamadas de API, shell, downloads ou aplicação de regras. Não é a versão mais recente e não está aprovado para produção.",
+  "bundledRunnerNotes": "Contém correções publicadas em 11/11/2026. Usado apenas em simulação local com dados sintéticos e sem listeners, chamadas de API, shell, downloads ou aplicação de regras. O driver local executa exclusivamente o binário analítico próprio, com argumentos fixos e sem shell. Não é a versão mais recente, não satisfaz engines e não está aprovado para produção. Antes de usar --openai no driver, atualizar o runtime e revisar o boletim pendente.",
   "upcomingAdvisory": {
     "announced": "2026-12-02",
     "plannedRelease": "2026-12-09",

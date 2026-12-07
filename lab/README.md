@@ -1,28 +1,31 @@
 # Laboratório isolado
 
-O alvo é uma VM nova Hyper-V, geração 2, 2 vCPUs, 8 GiB de RAM fixa e disco dinâmico de 32 GiB. Esses valores reproduzem o orçamento de RAM desejado; não medem desempenho de um Celeron ou do IDS. A interface exige Secure Boot desativado conforme a [documentação da Netgate](https://docs.netgate.com/pfsense/en/latest/recipes/virtualize-hyper-v.html).
+Registro de 07/12/2026: Hyper-V habilitado após reinicialização; a VM `PfsenseLigth-Lab` foi criada e iniciada. Ela usa geração 2, 2 vCPUs e disco dinâmico de 32 GiB. Foi criada com 8 GiB de RAM fixa e iniciada para instalação com **4 GiB**, devido à memória livre do host. Isso não valida desempenho de Celeron nem o orçamento final de 8 GiB. Secure Boot está desativado conforme a [documentação da Netgate](https://docs.netgate.com/pfsense/en/latest/recipes/virtualize-hyper-v.html).
 
-O inventário local identificou Windows Pro e capacidade de memória/disco para esse laboratório, porém os recursos de gerenciamento do Hyper-V estavam desativados e esta sessão não possuía token administrativo. A presença de um hipervisor ativo não demonstra que o serviço completo Hyper-V esteja disponível. Não foi criada nem iniciada uma VM.
+A instalação de **pfSense CE 2.9.2**, build `20261204-0514`, foi concluída e o console confirmou **Bootup complete** no sistema instalado. A VM estava com 4 GiB, 2 vCPUs, disco de 32 GiB e duas redes privadas. A revisão dos patches efetivamente aplicados continua pendente; o ARTEX ainda não foi instalado no guest.
 
-Em 07/12/2026, o operador informou ter habilitado o recurso e recebido indicação de reinicialização pendente. A criação e o teste da VM aguardam esse reinício e uma nova verificação do serviço. Nenhum reinício foi solicitado automaticamente por este projeto.
+## Criação e inicialização
 
-Para habilitar o recurso, use um PowerShell **como Administrador**, após salvar o trabalho:
+`New-IsolatedLab.ps1` imprime um plano por padrão. `-Apply` exige sessão administrativa, VMMS em execução e ISO **local** com o SHA-256 conhecido; UNC é permitida somente no preview. O script recusa colisões de nomes/diretório e falhas de enumeração antes de criar recursos. `Invoke-IsolatedLabSetup.ps1` executa e confere a configuração. Não há exclusão automática em falhas; inspecionar os recursos antes de repetir.
 
-```powershell
-Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart
-```
+`Start-IsolatedLab.ps1` verifica configuração, disco, mídia e redes antes de iniciar, com orçamento de memória e reserva do host. A criação deixa duas redes `Private`, sem uplink; a VM não inicia automaticamente. `lab/vm/` e os resultados em `artifacts/` ficam fora do Git.
 
-O comando pode retornar necessidade de reinicialização. `-NoRestart` evita reinício automático; uma reinicialização necessária deve ser feita pelo operador. [Instruções Microsoft](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v).
+O modo padrão exige a ISO local conhecida e seu hash. Após ejetar a mídia, use `-BootInstalledSystem`: esse modo exige o DVD vazio e prioriza o VHDX próprio antes de iniciar, preservando as mesmas verificações de propriedade e isolamento. O resultado informa `bootMode`; `guestOperatingSystemVerified: false` significa que o script confirma o estado Hyper-V, sem verificar a versão ou o sucesso do boot dentro do guest.
 
-Na raiz do projeto, o primeiro comando apenas valida a mídia pelo SHA-256 já conferido e imprime o plano. O segundo cria recursos e requer Hyper-V funcional e PowerShell elevado:
+`Set-LabDiskBoot.ps1 -Apply` prioriza o disco sem retirar a ISO e não reinicia a VM. O instalador ainda pode ler a mídia até terminar e reiniciar. A ejeção exige `-EjectInstaller` explícito, somente após confirmar o boot do sistema instalado.
 
-```powershell
-.\lab\New-IsolatedLab.ps1 -IsoPath '<caminho da ISO já verificada>'
-.\lab\New-IsolatedLab.ps1 -IsoPath '<caminho da ISO já verificada>' -Apply
-```
+## Saída temporária para instalar a base oficial
 
-O script recusa VM, switches ou diretório já existentes. Não altera recursos de outras VMs nem faz exclusão automática em uma falha. Os arquivos grandes e a configuração gerada ficam em `lab/vm/`, ignorado pelo Git.
+`Enable-BuildEgress.ps1` move somente a WAN do laboratório para o **Default Switch já existente**, após instalar e conferir as ACLs. A LAN continua em `PfsenseLigth-TestLAN`, do tipo `Private`. Não foram criados NAT/rotas nem alterados adaptadores físicos ou o firewall do host.
 
-As duas redes são **Private**, sem adaptador do host ou placa física. São redes reservadas ao laboratório; não conectar VMs de produção a elas. A VM fica desligada e sem Internet. Assim, o Netgate Installer pode ser iniciado manualmente, mas não consegue completar a instalação online. A etapa de obtenção inicial da base precisa de um caminho de saída controlado separado, ainda não configurado; não conectar a LAN de testes à rede real nem criar bridge para resolver essa dependência. O acesso ao console não exige conectar a rede de produção.
+Foram conferidas **14 ACLs no readback** da WAN temporária. O plano restringe a saída aos fluxos previstos de DHCP/DNS e HTTPS para os IPv4 públicos revisados dos serviços EWS/pkg da Netgate; bloqueia o restante de IPv4 e IPv6. As ACLs filtram IP/porta, **não FQDN, SNI ou URL**. IPs compartilhados por CDN não garantem exclusividade de domínio, e DNS/TTL não são atualizados automaticamente: resolver e revisar novamente os destinos antes de outra aplicação.
 
-Depois de instalar a base e verificar edição/build/patches, validar o componente FreeBSD em usuário sem privilégios, registrar o consumo e integrar coleta, persistência e helper local. Somente após isso testar bloqueio e reversão em ativos de teste. Os dados atuais da dashboard continuam sintéticos. A preparação da mídia offline está descrita em `OFFLINE-INSTALLATION.md`.
+O script rejeita ACLs adicionais ou divergentes e tenta desconectar a WAN se uma etapa falhar; conferir o resultado da desconexão em caso de erro. Readback de regras não equivale a uma validação completa de isolamento por testes de pacotes. `Disconnect-BuildEgress.ps1` devolve a WAN à rede privada, **mantendo as ACLs**. A retomada só aceita um subconjunto exato, sem duplicatas, do plano aprovado; a WAN desconectada exige seu ID observado. Mudança de destinos exige revisão das regras antigas, sem exclusão automática.
+
+## Console e menu do instalador
+
+`Invoke-LabMenu.ps1` usa **Windows PowerShell 5.1**, WMI e as APIs Hyper-V `Msvm_Keyboard`/thumbnail para operar apenas o guest FreeBSD. Não controla a interface do Windows. Possui sete ações enumeradas: `Snapshot` e seis teclas (`PageDown`, `Enter`, `Tab`, `Up`, `Down`, `Escape`). Cada tecla exige o SHA-256 de um frame previamente inspecionado e é recusada se a imagem mudou.
+
+`Grant-LabConsoleAccess.ps1` usa `Grant-VMConnectAccess` somente para o console desta VM. Isso não concede administração Hyper-V nem enumeração geral de VMs; a concessão não resolveu o acesso pela GUI neste PC. O controle do instalador foi feito pelas APIs do guest, sem ampliar a associação a grupos administrativos.
+
+Após revisar os patches, validar o componente FreeBSD sem privilégios, medir consumo e implementar coleta, persistência e helper local antes de testar bloqueio/reversão. A dashboard continua sintética. A mídia offline segue o plano de `OFFLINE-INSTALLATION.md`; nenhuma ISO offline está pronta.

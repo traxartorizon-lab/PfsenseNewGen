@@ -50,7 +50,7 @@
     "No authenticated live collector, native pf enforcement, restart persistence or provider failover is implemented.",
     "Dashboard is synthetic and disconnected from this pipeline; visual browser review remains pending.",
     "Resource limits are configuration budgets, not measured RAM/throughput guarantees for Celeron hardware.",
-    "Operator reports Hyper-V enabled with restart pending; guest creation awaits reboot and service verification. Script syntax and read-only plan do not prove a running guest.",
+    "Hyper-V guest created and installer boot observed; actual base-installation state is recorded separately in LAB-VALIDATION.json.",
     "No offline ISO, restored disk image or offline installation has been produced or tested."
   ],
   "primaryApiReferences": [

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "validationDate": "2026-12-07",
+  "status": "official_base_boot_verified_isolated",
+  "productionApproved": false,
+  "vm": {
+    "name": "PfsenseLigth-Lab",
+    "hypervisor": "Microsoft Hyper-V",
+    "generation": 2,
+    "processors": 2,
+    "diskGiB": 32,
+    "initialMemoryGiB": 8,
+    "installationMemoryGiB": 4,
+    "memoryAdjustmentReason": "Preservar pelo menos 2 GiB livres no host durante a instalação.",
+    "firstBootObserved": true,
+    "installerVersion": "1.2-RELEASE",
+    "selectedEdition": "CE",
+    "selectedRelease": "2.9.2",
+    "filesystem": "ZFS",
+    "partitionScheme": "GPT",
+    "installationCompleted": true,
+    "installedSystemBootVerified": true,
+    "consoleBuildIdentifier": "20261204-0514",
+    "installerMediaEjectedAfterVerifiedBoot": true,
+    "guestArtexInstalled": false
+  },
+  "media": {
+    "localCopyVerified": true,
+    "originalModified": false,
+    "sha256": "f55dc289eeda16c9698db092c93b3f26a36fdacaadc4fab67876530bd3aeae96",
+    "binaryPublishedToGit": false
+  },
+  "buildNetwork": {
+    "lan": "Private",
+    "temporaryWan": "existing Windows Default Switch",
+    "expectedAndObservedAclRules": 14,
+    "defaultDenyIPv4": true,
+    "denyIPv6": true,
+    "allowedServices": ["DHCP with the virtual gateway", "DNS to virtual gateway or 1.1.1.1", "HTTPS to reviewed Netgate IPv4 endpoints"],
+    "httpsHostsReviewed": ["ews.netgate.com", "pkg00-atx.netgate.com", "pkg01-atx.netgate.com"],
+    "dnsRefreshedBeforeConnection": true,
+    "fqdnFiltering": false,
+    "automaticDnsTtlRefresh": false,
+    "hostNatOrPhysicalAdaptersChanged": false,
+    "eligibilityCheckSucceeded": true,
+    "failureTest": "Peso de ACL fora da faixa foi rejeitado antes da conexão; WAN desconectada confirmada. Correção validada e aplicada com retomada das duas regras válidas.",
+    "packetIsolationTestsCompleted": false,
+    "returnedToPrivateNetwork": true,
+    "temporaryWanConnected": false
+  },
+  "recovery": {
+    "liveInstallerMediaRemovedTooEarly": true,
+    "completedInstallerForcedOffAfterNormalShutdownFailed": true,
+    "scope": "Somente o processo da VM nova, identificado pelo GUID; nenhum serviço do host ou outra VM foi reiniciado.",
+    "correction": "Priorizar o disco sem ejetar a ISO; ejetar somente após confirmar o boot instalado. O script exige opção explícita para ejeção.",
+    "installedSystemBootAfterRecovery": "verified"
+  },
+  "scriptChecks": {
+    "syntaxValidated": true,
+    "offlinePlanTestGroupsPassed": 5,
+    "invalidEndpointInputsRejected": 16,
+    "interpretersTested": ["Windows PowerShell 5.1", "PowerShell 7.6.9"],
+    "testsRequireHyperVOrAdministrator": false
+  },
+  "remaining": [
+    "Verificar patches, kernel e pacotes efetivamente instalados, e configurar credenciais antes de exposição.",
+    "Testar o analisador FreeBSD e implementar coleta autenticada, persistência e aplicação nativa de regras.",
+    "Produzir e ensaiar restauração offline; nenhuma ISO offline foi criada."
+  ]
+}

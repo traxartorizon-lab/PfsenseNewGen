@@ -13,6 +13,9 @@ if (-not $labRoot.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar, [
 }
 $iso = Get-Item -LiteralPath $IsoPath
 if ($iso.PSIsContainer -or $iso.Extension -ine '.iso') { throw 'Expected an ISO file.' }
+if ($Apply -and $iso.FullName.StartsWith('\\', [StringComparison]::Ordinal)) {
+    throw 'Apply requires a verified local ISO copy; UNC media access by the Hyper-V service is not assumed.'
+}
 # Bind this laboratory to the reviewed media, rather than trusting its filename.
 $expectedIsoSha256 = 'f55dc289eeda16c9698db092c93b3f26a36fdacaadc4fab67876530bd3aeae96'
 $actualIsoSha256 = (Get-FileHash -LiteralPath $iso.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -28,10 +31,16 @@ if (-not $Apply) { $plan | ConvertTo-Json -Depth 3; return }
 $administrator = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $administrator) { throw 'Run in an elevated PowerShell after enabling Hyper-V.' }
 Import-Module Hyper-V -ErrorAction Stop
-if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) { throw 'VM already exists; no changes made.' }
+$vmService = Get-Service -Name vmms -ErrorAction Stop
+if ($vmService.Status -ne 'Running') { throw 'Hyper-V VMMS must be running; no changes made.' }
+# Enumerate successfully before treating a reserved name as available. Access or
+# service failures must abort rather than masquerade as an absent resource.
+$existingVMs = @(Get-VM -ErrorAction Stop)
+$existingSwitches = @(Get-VMSwitch -ErrorAction Stop)
+if ($existingVMs.Name -contains $vmName) { throw 'VM already exists; no changes made.' }
 if (Test-Path -LiteralPath $labRoot) { throw 'Lab destination already exists; inspect it before retrying.' }
 foreach ($switchName in $switchNames) {
-    if (Get-VMSwitch -Name $switchName -ErrorAction SilentlyContinue) { throw 'A reserved switch name already exists; no changes made.' }
+    if ($existingSwitches.Name -contains $switchName) { throw 'A reserved switch name already exists; no changes made.' }
 }
 # No deletion or automatic rollback: failures leave named resources for review.
 New-Item -ItemType Directory -Path $labRoot | Out-Null

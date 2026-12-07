@@ -105,7 +105,7 @@ O cliente envia `store: false`, mas isso não garante retenção zero: controles
 
 ## Laboratório e instalação offline
 
-O laboratório escolhido é uma VM isolada neste PC. `lab/New-IsolatedLab.ps1` produz um plano por padrão; `-Apply` cria somente uma VM nova com duas redes privadas, sem uplink, NAT, bridge, inicialização automática ou alteração das interfaces físicas. Consulte [lab/README.md](lab/README.md) para os pré-requisitos e o limite desse isolamento.
+O laboratório Hyper-V já iniciou a base oficial **CE 2.9.2**, build `20261204-0514`, pelo disco e sem Internet. A ISO foi ejetada após confirmar o boot; WAN e LAN voltaram às redes privadas. A instalação usou saída temporária com 14 ACLs restritas. O ARTEX ainda não está instalado no guest. Estado e limitações: [LAB-VALIDATION.json](LAB-VALIDATION.json) e [lab/README.md](lab/README.md).
 
 A ISO Netgate fornecida continua intacta. O instalador oficial depende de Internet e não inclui os pacotes de instalação. O caminho inicial para reinstalação offline será uma imagem de disco de uma base oficial instalada e validada, com restauração ensaiada sem rede. Uma ISO própria completa é uma segunda etapa de engenharia, ainda não construída nem validada. O escopo e as condições de aceitação estão em [OFFLINE-INSTALLATION.md](OFFLINE-INSTALLATION.md).
 

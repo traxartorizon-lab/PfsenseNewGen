@@ -28,6 +28,12 @@ try {
  $env:GOOS='freebsd'
  & $go build -trimpath -o (Join-Path $stage 'agent') ./cmd/pfsense-ligth
  if($LASTEXITCODE -ne 0){throw 'FreeBSD build failed'}
+ & $go build -trimpath -o (Join-Path $stage 'localcheck') ./cmd/local-source-lab
+ if($LASTEXITCODE -ne 0){throw 'Local source laboratory verifier build failed'}
+ & $go build -trimpath -o (Join-Path $stage 'pfenforce') ./cmd/artex-lab-enforce
+ if($LASTEXITCODE -ne 0){throw 'PF laboratory verifier build failed'}
+ & $go test -c -trimpath -o (Join-Path $stage 'localtests') ./native/localinput
+ if($LASTEXITCODE -ne 0){throw 'FreeBSD local source test build failed'}
 } finally {Pop-Location}
 $copies=@{'config\lab.json'='policy.json';'config\suricata-lab.json'='eveconf.json';'fixtures\eve.synthetic.jsonl'='eve.jsonl';'artex-analysis\LICENSE'='LICENSE';'artex-analysis\NOTICE.md'='NOTICE.md'}
 foreach($source in $copies.Keys){Copy-Item -LiteralPath (Join-Path $root $source) -Destination (Join-Path $stage $copies[$source])}
@@ -41,8 +47,15 @@ $manifest=[ordered]@{schemaVersion=1;purpose='native_simulation_lab_data_only';b
 $iso=Join-Path $directory 'pfsense-ligth-native-data.iso'
 tar.exe -c --format=iso9660 -f $iso -C $stage .
 if($LASTEXITCODE -ne 0){throw 'Data ISO creation failed'}
+# Keep the virtual DVD geometry stable across laboratory builds. The ISO9660
+# volume remains unchanged; trailing zeros are outside its declared volume.
+$isoStream=[IO.File]::Open($iso,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+try {if($isoStream.Length -gt 64MB){throw 'Laboratory media exceeds its fixed geometry'};$isoStream.SetLength(64MB)} finally {$isoStream.Dispose()}
 $tests=@(Get-Content -LiteralPath (Join-Path $directory 'tests.jsonl') | ForEach-Object {$_ | ConvertFrom-Json})
 $result=[ordered]@{status='built';buildId=$buildId;relativeDirectory=[IO.Path]::GetRelativePath($root,$directory);testsPassed=@($tests | Where-Object {$_.Action -eq 'pass' -and $_.Test -and $_.Test -notmatch '/'}).Count;testsFailed=@($tests | Where-Object Action -eq 'fail').Count;freebsdBytes=(Get-Item -LiteralPath (Join-Path $stage 'agent')).Length;freebsdSha256=(Get-FileHash -LiteralPath (Join-Path $stage 'agent') -Algorithm SHA256).Hash.ToLowerInvariant();isoSha256=(Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash.ToLowerInvariant();manifestSha256=(Get-FileHash -LiteralPath (Join-Path $stage 'manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant();vetPassed=$true;guestExecutionVerified=$false}
+$result.localCheckSha256=(Get-FileHash -LiteralPath (Join-Path $stage 'localcheck') -Algorithm SHA256).Hash.ToLowerInvariant()
+$result.pfEnforceSha256=(Get-FileHash -LiteralPath (Join-Path $stage 'pfenforce') -Algorithm SHA256).Hash.ToLowerInvariant()
+$result.localTestsSha256=(Get-FileHash -LiteralPath (Join-Path $stage 'localtests') -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText((Join-Path $directory 'build-result.json'),($result | ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $root 'artifacts\native\latest-build.json'),($result | ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 $result | ConvertTo-Json -Compress

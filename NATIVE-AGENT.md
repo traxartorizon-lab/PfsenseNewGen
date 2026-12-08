@@ -1,5 +1,7 @@
 # Agente nativo de laboratório
 
+Além do ensaio inicial abaixo, o modo `-local-source` verifica arquivos e identidades locais. [Contrato e limites](LOCAL-SOURCE.md) · [Validação no guest](LOCAL-SOURCE-VALIDATION.json). O verificador PF separado está descrito em [PF-LAB.md](PF-LAB.md); ele não transforma a CLI em um serviço de produção.
+
 Em 07/12/2026, o pipeline EVE → política local → análise restrita ARTEX → validação foi executado em **pfSense CE 2.9.2**, build `20261204-0514`, como `nobody` (UID 65534). O resultado aceitou quatro observações sintéticas e terminou com cinco intenções de bloqueio em memória, `analysisStatus: accepted` e `applicationStatus: simulation_only`. Registro: [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json).
 
 O executável `artex-analysis/cmd/pfsense-ligth` usa os pacotes Go `native/eve`, `native/policy`, `native/ledger` e `native/safejson`, além do analisador restrito existente. O caminho nativo não depende de Node.js, pacotes externos ou SDK Norma. A licença e a proveniência estão em [artex-analysis/NOTICE.md](artex-analysis/NOTICE.md) e [artex-analysis/LICENSE](artex-analysis/LICENSE).

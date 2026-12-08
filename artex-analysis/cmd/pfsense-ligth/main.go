@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,13 +14,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	analysis "github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/eve"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/ledger"
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/localinput"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
 )
@@ -53,6 +57,12 @@ func readConfig(path string) ([]byte, error) {
 	return data, nil
 }
 func run(args []string, in io.Reader, out io.Writer) error {
+	return runWithLoader(args, in, out, localinput.Load)
+}
+
+// The loader has no path argument: local mode always uses the fixed, checked
+// host configuration and its captured bytes, never caller-selected files.
+func runWithLoader(args []string, in io.Reader, out io.Writer, load func() (localinput.Snapshot, error)) error {
 	flags := flag.NewFlagSet("pfsense-ligth", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	configPath := flags.String("config", "config/lab.json", "Simulation policy file")
@@ -63,17 +73,51 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	iface := flags.String("interface", "", "Host-supplied interface ID")
 	lab := flags.Bool("lab-envelopes", false, "Explicit synthetic envelopes with LAB identities")
 	retime := flags.Bool("lab-retime", false, "Explicitly retime synthetic LAB observations")
+	local := flags.Bool("local-source", false, "Use the fixed, verified local UNIX source configuration")
 	backend := flags.String("analysis", "none", "none, fixture or explicit openai")
 	compact := flags.Bool("compact", false, "Emit only the final simulation summary")
 	if flags.Parse(args) != nil || flags.NArg() != 0 || (*retime && !*lab) || (*backend != "none" && *backend != "fixture" && *backend != "openai") {
 		return errors.New("invalid_arguments")
 	}
-	if !*lab && (*collector == "" || *boot == "" || *iface == "") {
+	if *local {
+		conflict := *backend == "fixture"
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "config", "source-config", "input", "collector", "sensor-boot", "interface", "lab-envelopes", "lab-retime":
+				conflict = true
+			}
+		})
+		if conflict {
+			return errors.New("invalid_arguments")
+		}
+	}
+	if !*local && !*lab && (*collector == "" || *boot == "" || *iface == "") {
 		return errors.New("collector_context_required")
 	}
-	cfgData, err := readConfig(*configPath)
-	if err != nil {
-		return err
+	var cfgData, sourceData []byte
+	var trustedChannel eve.Channel
+	provenance := localinput.Provenance{Kind: "raw_channel_unverified"}
+	if *lab {
+		provenance.Kind = "lab_envelope_unverified"
+	}
+	if *local {
+		snapshot, err := load()
+		if err != nil {
+			return err
+		}
+		if !localSnapshotValid(snapshot) {
+			return errors.New("invalid_local_snapshot")
+		}
+		cfgData, sourceData = snapshot.PolicyJSON, snapshot.RulesJSON
+		in = bytes.NewReader(snapshot.EVEJSONL)
+		trustedChannel = snapshot.Channel
+		provenance = snapshot.Provenance
+	} else {
+		var err error
+		cfgData, err = readConfig(*configPath)
+		if err != nil {
+			return err
+		}
 	}
 	cfg, err := policy.ParseConfig(cfgData)
 	if err != nil {
@@ -83,13 +127,18 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return errors.New("invalid_policy_config")
 	}
-	sourceData, err := readConfig(*sourcePath)
-	if err != nil {
-		return err
+	if !*local {
+		sourceData, err = readConfig(*sourcePath)
+		if err != nil {
+			return err
+		}
 	}
 	sourceCfg, err := eve.ParseConfig(sourceData)
 	if err != nil {
 		return errors.New("invalid_source_config")
+	}
+	if *local && !localChannelAuthorized(trustedChannel, cfg, sourceCfg) {
+		return errors.New("local_channel_not_authorized")
 	}
 	normalizer, err := eve.New(sourceCfg)
 	if err != nil {
@@ -100,7 +149,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return errors.New("ledger_unavailable")
 	}
-	if *inputPath != "-" {
+	if !*local && *inputPath != "-" {
 		f, err := os.Open(*inputPath)
 		if err != nil {
 			return errors.New("input_unavailable")
@@ -119,7 +168,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		}
 		return encoder.Encode(v)
 	}
-	if err := emit(map[string]any{"type": "mode", "applicationStatus": "simulation_only", "runtime": "native_go", "collectorAuthenticationImplemented": false, "labEnvelopeIdentity": *lab, "syntheticRetiming": *retime, "analysisBackend": *backend}); err != nil {
+	if err := emit(map[string]any{"type": "mode", "applicationStatus": "simulation_only", "runtime": "native_go", "collectorAuthenticationImplemented": false, "localSource": *local, "provenance": provenance, "labEnvelopeIdentity": *lab, "syntheticRetiming": *retime, "analysisBackend": *backend}); err != nil {
 		return err
 	}
 	limited := &io.LimitedReader{R: in, N: 8*1024*1024 + 1}
@@ -146,6 +195,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 			return errors.New("record_limit_reached")
 		}
 		channel := eve.Channel{CollectorID: *collector, SensorBootID: *boot, InterfaceID: *iface}
+		if *local {
+			channel = trustedChannel
+		}
 		record := line
 		if *lab {
 			var wrapped envelope
@@ -255,10 +307,42 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		return errors.New("snapshot_unavailable")
 	}
 	if *compact {
-		return encoder.Encode(map[string]any{"type": "summary", "applicationStatus": "simulation_only", "runtime": runtime.GOOS + "/" + runtime.GOARCH, "effectiveUid": os.Geteuid(), "records": records, "rejected": rejected, "analysisBackend": *backend, "analysisStatus": analysisStatus, "activeBlocks": len(snapshot.ActiveBlocks)})
+		return encoder.Encode(map[string]any{"type": "summary", "applicationStatus": "simulation_only", "runtime": runtime.GOOS + "/" + runtime.GOARCH, "effectiveUid": os.Geteuid(), "collectorAuthenticationImplemented": false, "localSource": *local, "provenance": provenance, "labEnvelopeIdentity": *lab, "syntheticRetiming": *retime, "records": records, "rejected": rejected, "analysisBackend": *backend, "analysisStatus": analysisStatus, "activeBlocks": len(snapshot.ActiveBlocks)})
 	}
 	return emit(map[string]any{"type": "snapshot", "policy": snapshot})
 }
+
+var (
+	localIdentifier        = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,128}$`)
+	localSessionIdentifier = regexp.MustCompile(`^session-[0-9a-f]{32}$`)
+)
+
+func localSnapshotValid(snapshot localinput.Snapshot) bool {
+	p := snapshot.Provenance
+	return snapshot.Config.SchemaVersion == 1 &&
+		(snapshot.Config.Purpose == "synthetic_lab" || snapshot.Config.Purpose == "sensor") &&
+		p.Kind == "local_unix_mode_snapshot" && p.Verified && !p.SensorBootAuthenticated &&
+		p.Purpose == snapshot.Config.Purpose && localSessionIdentifier.MatchString(p.SessionID) &&
+		p.SessionID == snapshot.Channel.SensorBootID &&
+		snapshot.Config.CollectorID == snapshot.Channel.CollectorID && snapshot.Config.InterfaceID == snapshot.Channel.InterfaceID
+}
+
+func localChannelAuthorized(channel eve.Channel, cfg policy.Config, source eve.Config) bool {
+	if !localIdentifier.MatchString(channel.CollectorID) || !localIdentifier.MatchString(channel.SensorBootID) || !localIdentifier.MatchString(channel.InterfaceID) {
+		return false
+	}
+	if _, ok := cfg.Collectors[channel.CollectorID]; !ok {
+		return false
+	}
+	collector, ok := source.Collectors[channel.CollectorID]
+	if !ok || !slices.Contains(collector.Interfaces, channel.InterfaceID) {
+		return false
+	}
+	// Preserve the same selected interface role across normalization and policy.
+	return (slices.Contains(source.WANInterfaces, channel.InterfaceID) && slices.Contains(cfg.WANInterfaces, channel.InterfaceID)) ||
+		(slices.Contains(source.InternalInterfaces, channel.InterfaceID) && slices.Contains(cfg.InternalInterfaces, channel.InterfaceID))
+}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, `{"status":"failed","applicationStatus":"simulation_only"}`)

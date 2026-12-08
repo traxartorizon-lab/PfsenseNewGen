@@ -5,7 +5,12 @@
   "productionApproved": false,
   "implementation": {
     "entrypoint": "artex-analysis/cmd/pfsense-ligth",
-    "packages": ["native/eve", "native/policy", "native/ledger", "native/safejson"],
+    "packages": [
+      "native/eve",
+      "native/policy",
+      "native/ledger",
+      "native/safejson"
+    ],
     "runtimeRequiresNode": false,
     "externalModuleDependencies": [],
     "operatingMode": "simulation_only",
@@ -92,5 +97,9 @@
     "Implementar e testar aplicação, confirmação, reversão e estados no pf/pfSense.",
     "Validar detecção, API/modelo optativo, recuperação e carga no hardware alvo.",
     "Produzir e ensaiar instalação ou restauração offline; a ISO atual contém apenas dados."
+  ],
+  "laterValidationRecords": [
+    "LOCAL-SOURCE-VALIDATION.json",
+    "PF-LAB-VALIDATION.json"
   ]
 }

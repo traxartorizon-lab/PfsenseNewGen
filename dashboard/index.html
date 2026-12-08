@@ -57,9 +57,9 @@
       </div>
 
       <section class="metrics" aria-label="Métricas derivadas dos eventos filtrados">
-        <article class="metric-card"><div class="metric-heading"><span>Sinais observados</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h4l2-6 4 11 2-5h4"/></svg></div><div class="metric-number" id="metricSignals">0</div><div class="metric-foot"><span class="tiny-dot cyan"></span>Últimos 10 minutos simulados</div></article>
+        <article class="metric-card"><div class="metric-heading"><span>Sinais observados</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h4l2-6 4 11 2-5h4"/></svg></div><div class="metric-number" id="metricSignals">0</div><div class="metric-foot"><span class="tiny-dot cyan"></span>Histórico do cenário sintético</div></article>
         <article class="metric-card"><div class="metric-heading"><span>Intenções de contenção</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 17 5v5c0 4-7 8-7 8s-7-4-7-8V5Z"/><path d="m7 10 2 2 4-4"/></svg></div><div class="metric-number cyan-text" id="metricPlans">0</div><div class="metric-foot"><span class="tiny-dot cyan"></span>Ativas no cenário · execução simulada</div></article>
-        <article class="metric-card"><div class="metric-heading"><span>Ativos envolvidos</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2" width="10" height="6" rx="1"/><path d="M10 8v4M3 16v-4h14v4"/><circle cx="3" cy="17" r="1.5"/><circle cx="10" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/></svg></div><div class="metric-number" id="metricAssets">0</div><div class="metric-foot">Identidades únicas na janela</div></article>
+        <article class="metric-card"><div class="metric-heading"><span>Ativos envolvidos</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2" width="10" height="6" rx="1"/><path d="M10 8v4M3 16v-4h14v4"/><circle cx="3" cy="17" r="1.5"/><circle cx="10" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/></svg></div><div class="metric-number" id="metricAssets">0</div><div class="metric-foot">Identidades únicas no cenário</div></article>
         <article class="metric-card"><div class="metric-heading"><span>Quarentenas simuladas</span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="7" width="12" height="10" rx="2"/><path d="M7 7V5a3 3 0 0 1 6 0v2m-3 4v3"/></svg></div><div class="metric-number amber-text" id="metricQuarantines">0</div><div class="metric-foot">Endereços com intenção vigente</div></article>
       </section>
 
@@ -114,10 +114,17 @@
           </div>
           <p class="filter-note">Métricas e série seguem os filtros. Selecione um sinal para ver sua evidência.</p>
           <div class="table-scroll" tabindex="0" aria-label="Tabela de incidentes; role para consultar as colunas">
-            <table><caption class="sr-only">Eventos sintéticos com IP, ativo, interface, risco, resposta e prazo da intenção simulada</caption><thead><tr><th scope="col">Sinal / horário</th><th scope="col">IP de referência</th><th scope="col">Ativo / interface</th><th scope="col">Risco</th><th scope="col">Resposta simulada</th><th scope="col">Prazo</th></tr></thead><tbody id="incidentRows"></tbody></table>
+            <table><caption class="sr-only">Eventos sintéticos com IP, ativo, interface, risco, resposta, prazo e desbloqueio por bloqueio</caption><thead><tr><th scope="col">Sinal / horário</th><th scope="col">IP de referência</th><th scope="col">Ativo / interface</th><th scope="col">Risco</th><th scope="col">Resposta simulada</th><th scope="col">Prazo</th><th scope="col">Ação manual</th></tr></thead><tbody id="incidentRows"></tbody></table>
             <div id="emptyState" class="empty-state" hidden><strong>Nenhum sinal com esses filtros.</strong><p>Altere a busca ou limpe os filtros para explorar o cenário.</p></div>
           </div>
           <div class="table-footer"><span id="rowCount">0 sinais</span><span>Até 100 linhas · sem dados de produção</span></div>
+          <p id="operationStatus" class="operation-status" role="status">Desbloqueios e exceções alteram somente esta simulação.</p>
+          <section class="manual-controls" aria-labelledby="exceptionsTitle">
+            <h3 id="exceptionsTitle">Exceções manuais <span class="small-muted">simuladas</span></h3>
+            <p>Escopo exato: IP, tipo de bloqueio e interface. Alertas continuam visíveis; a IA não cria exceções.</p>
+            <ul id="exceptionList" class="manual-list"></ul>
+            <details><summary>Registro de ações manuais</summary><p>Últimas 20 ações · horário simulado · memória local. Reiniciar ou recarregar apaga este registro e as exceções.</p><ol id="manualAudit" class="manual-list"></ol></details>
+          </section>
         </article>
 
         <aside class="panel detail-panel" id="detailPanel" aria-labelledby="detailTitle">
@@ -132,6 +139,16 @@
 
       <footer class="console-footer"><div><span class="status-dot muted-dot"></span><span>Nenhum equipamento conectado. Nenhuma regra aplicada.</span></div><span id="scenarioProgress">Emulação local · sem rede</span></footer>
       <p id="liveStatus" class="sr-only" role="status" aria-live="polite"></p>
+      <dialog id="releaseDialog" class="release-dialog" aria-labelledby="releaseTitle" aria-describedby="releaseTarget releaseScope releaseWarning">
+        <h2 id="releaseTitle">Confirmar desbloqueio simulado</h2>
+        <p id="releaseTarget" class="mono"></p><p id="releaseScope"></p>
+        <p id="releaseWarning" class="context-note">Esta ação altera apenas o cenário demonstrativo. Nenhuma regra real do firewall será removida.</p>
+        <div id="releaseModeField"><label for="releaseMode">Tipo de liberação</label><select id="releaseMode"><option value="temporary">Temporária · 15 minutos simulados</option><option value="exception">Exceção até remoção manual</option></select></div>
+        <p id="releaseExplanation">Uma nova detecção pode bloquear novamente antes do prazo. Após 15 minutos, o bloqueio original volta se ainda estiver vigente.</p>
+        <label for="releaseReason">Motivo obrigatório</label><input id="releaseReason" type="text" minlength="3" maxlength="160" required autocomplete="off" placeholder="Ex.: tráfego legítimo verificado">
+        <p id="releaseError" role="alert"></p>
+        <div class="dialog-actions"><button id="cancelRelease" class="button" type="button">Cancelar</button><button id="confirmRelease" class="button button-primary" type="button">Confirmar desbloqueio</button></div>
+      </dialog>
       <noscript><p class="noscript-note">Ative JavaScript local para visualizar a simulação. Nenhuma conexão de rede é necessária.</p></noscript>
     </main>
   </div>

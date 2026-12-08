@@ -43,5 +43,47 @@
     "Renderizar texto de logs como texto inerte, sem HTML ou comandos provenientes dos dados.",
     "Fornecer dados normalizados e limitados ao navegador; não incluir chaves de API nem credenciais de firewall.",
     "Somente apresentar uma contenção como aplicada após confirmação do conector local."
-  ]
+  ],
+  "manualControls": {
+    "presentationImplemented": true,
+    "liveBackendImplemented": false,
+    "temporaryRelease": {
+      "defaultMinutes": 15,
+      "requires": [
+        "authenticated_operator",
+        "csrf",
+        "block_id",
+        "expected_revision",
+        "reason"
+      ],
+      "newSuspicionMayReblockImmediately": true,
+      "restoreOriginalOnlyWhileTtlValid": true
+    },
+    "exceptions": {
+      "operatorOnly": true,
+      "individualCanonicalIpOnly": true,
+      "scope": [
+        "action",
+        "interface"
+      ],
+      "lanRequiresCurrentAssetBinding": true,
+      "modelMayCreate": false,
+      "alertsRemainVisible": true,
+      "untilExplicitRemoval": true
+    },
+    "audit": {
+      "demo": "memory_only",
+      "liveRequiresPersistentServerAudit": true
+    },
+    "confirmation": {
+      "kernelReadbackRequired": true,
+      "staleRevisionMustFail": true,
+      "cancellationMustNotMutate": true
+    },
+    "transport": {
+      "mutationMethod": "POST",
+      "usePfSenseSessionAndPrivileges": true,
+      "credentialsInBrowserCode": false
+    }
+  }
 }

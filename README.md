@@ -1,10 +1,14 @@
 # pfSense Ligth — política defensiva e análise restrita
 
-Simulação local de uma política defensiva que prioriza bloquear suspeitas, conforme a preferência escolhida para o projeto. O objetivo futuro é executar coleta, decisão e contenção no próprio pfSense, sem exigir um SIEM.
+Protótipo de uma política defensiva que prioriza bloquear suspeitas, conforme a preferência escolhida para o projeto. O objetivo é executar coleta, decisão e contenção no próprio pfSense, sem exigir um SIEM.
 
-**Este repositório ainda não é um pacote pfSense e não bloqueia tráfego.** Ele recebe eventos sintéticos, valida o escopo e produz decisões e um plano declarativo. Esse plano **não é uma configuração importável** do pfSense.
+**A execução padrão continua em simulação e o projeto ainda não é um pacote pfSense para produção.** Um experimento explícito de laboratório já aplicou bloqueios reais no PF, com pacotes controlados e escopo fixo; isso não habilita contenção de uma rede real. O plano declarativo **não é uma configuração importável** do pfSense.
 
-O protótipo já conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. Além do simulador Node.js, há um pipeline nativo Go executado sem privilégios em **pfSense CE 2.9.2**. Essa execução usou quatro observações sintéticas e uma resposta de teste local, com cinco intenções de bloqueio em memória. Existe um cliente OpenAI optativo, mas nenhuma chamada paga foi feita nesta implementação. Ainda faltam sensor e ingestão autenticados, conector `pf`/pfSense, modelo local, persistência e reconciliação após reinício. [Agente nativo](NATIVE-AGENT.md) e [validação](NATIVE-VALIDATION.json).
+O protótipo conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. O pipeline nativo Go foi executado em **pfSense CE 2.9.2**, build `20261204-0514`: o lote histórico como `nobody` gerou cinco intenções em memória; o ensaio posterior como root confirmou aplicação e reversão reais no PF isolado. Os sinais e a resposta analítica eram sintéticos, com backend `fixture` e **zero chamadas à API**. Ainda faltam sensor e ingestão autenticados, conector de produção, modelo local, persistência e reconciliação após reinício. [Agente nativo](NATIVE-AGENT.md), [lote histórico](NATIVE-VALIDATION.json) e [prova PF](PF-LAB-VALIDATION.json).
+
+A leitura local verificável passou seis verificações no pfSense como `nobody` (UID 65534): arquivo protegido aceito; arquivo gravável por terceiros, link simbólico e três flags de identidade recusados. Isso verifica o arquivo local e não autentica o processo sensor. [Leitura local](LOCAL-SOURCE.md) e [resultado](LOCAL-SOURCE-VALIDATION.json).
+
+O [perfil High](profiles/high/README.md) reutiliza o mesmo núcleo para CPUs mais potentes e RAM a partir de 8 GiB. Seu arquivo de perfil é descritivo e ainda não configura o runtime. No PC do projeto, `pfsense high` contém o perfil e uma cópia verificada do Netgate Installer original, que exige Internet; não é um novo instalador offline. O modelo local mais complexo ainda não está implementado e exige integração e benchmarks; 8 GiB não garantem que ele caiba na memória.
 
 ## ARTEX como analisador de logs e decisões
 
@@ -23,9 +27,11 @@ O backend OpenAI só é selecionado com `--openai`, exige `OPENAI_API_KEY` e `AR
 
 O contexto, as evidências e os candidatos são limitados em tamanho e quantidade. Essa base ainda não correlaciona automaticamente todo o histórico de uma rede, não mede falsos positivos e não possui dataset de detecção validado. A aprovação humana por ocorrência não é exigida pela política: a fronteira de autorização é a validação local. Indisponibilidade ou resposta inválida da análise não impedem as intenções preventivas locais já admitidas. Não há redundância de provedores ou modelo local implementada.
 
-`config/artex-analysis-plan.json` registra o estado e as próximas lacunas. O caminho completo pode ser exercitado com `analysis-demo.mjs` ou com `cmd/pfsense-ligth`, ainda em simulação. No caminho nativo, `native/eve`, `native/policy` e `native/ledger` executam normalização, política e validação no mesmo processo Go.
+`config/artex-analysis-plan.json` registra o estado e as próximas lacunas. `analysis-demo.mjs` e `cmd/pfsense-ligth` continuam em simulação. No caminho nativo, `native/eve`, `native/policy` e `native/ledger` executam normalização, política e validação no mesmo processo Go. A aplicação real restrita é um ensaio separado em `cmd/artex-lab-enforce`, com `native/labpf`, acionado explicitamente pelo operador como root.
 
 ## Dashboard NOC demonstrativa
+
+Cada bloqueio oferece **Desbloquear**, com confirmação e motivo: liberação temporária de 15 minutos ou exceção para IP, tipo de bloqueio e interface específicos. Uma nova revisão de suspeita pode bloquear novamente durante a liberação temporária; ao terminar o prazo, o bloqueio original volta se ainda estiver vigente. A exceção permanece até remoção manual e mantém o alerta visível. A confirmação valida a revisão selecionada. A lista de exceções e a auditoria ficam somente em memória e são apagadas ao reiniciar ou recarregar a demonstração. **Os controles não estão ligados ao backend PF e ainda não possuem autenticação de operador em servidor.**
 
 Abra [dashboard/index.html](dashboard/index.html) diretamente no navegador do PC. A página funciona com arquivos locais, sem instalar dependências, abrir servidor, consultar APIs ou carregar recursos de terceiros. Os quatro arquivos do diretório `dashboard` devem permanecer juntos.
 
@@ -35,7 +41,7 @@ O fluxo ilustrativo respeita a política de bloquear primeiro: uma intenção pr
 
 **Todos os dados da dashboard são sintéticos; ela ainda não está ligada ao pipeline EVE/ARTEX.** O mapa representa uma topologia, sem geolocalização real. A página não recebe logs, chamadas de modelos, telemetria, sessões administrativas ou credenciais. O contrato da futura integração está em `config/dashboard-contract.json` e exige origem dos dados, autorização, distinção entre intenção e ação confirmada e indicação de dados desatualizados.
 
-Os testes automatizados exercitam o modelo de apresentação, filtros, séries, prazos, deduplicação e referências dos elementos. A renderização e os controles em navegador ainda precisam de conferência manual; não houve validação visual automática desta versão.
+Os 15 testes da dashboard exercitam o modelo de apresentação, filtros, séries, prazos, deduplicação, cancelamento, revisão obsoleta, exceções e auditoria. A renderização e os controles em navegador não foram validados nesta etapa.
 
 ## Situação de segurança em 06/12/2026
 
@@ -91,9 +97,19 @@ Pop-Location
 
 ### Pipeline nativo no pfSense
 
-`lab/Build-NativeLabMedia.ps1` testa e compila `artex-analysis/cmd/pfsense-ligth` e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binário FreeBSD e fixtures. A validação atual passou **60 testes Go e `go vet`**. Os 103 testes Node são um resultado histórico da etapa anterior; não foram repetidos nesta validação nativa.
+`lab/Build-NativeLabMedia.ps1` testa e compila os componentes nativos e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binários FreeBSD e fixtures. As verificações atuais passaram **98 testes Go, `go vet` e 109 testes Node**, incluindo 15 da dashboard. Os resultados anteriores de 60 testes Go e 103 Node permanecem históricos no [registro nativo](NATIVE-VALIDATION.json); a prova atual está em [PF-LAB-VALIDATION.json](PF-LAB-VALIDATION.json).
 
-O binário FreeBSD/amd64, sem CGO, foi executado no guest como `nobody` (UID 65534): quatro registros, nenhum rejeitado, análise `fixture` aceita e cinco intenções simuladas. A ISO de dados foi ejetada depois e o console voltou ao menu. Essa mídia não é um instalador offline. Comandos, hashes e limitações estão em [NATIVE-AGENT.md](NATIVE-AGENT.md) e [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json).
+O lote histórico FreeBSD/amd64, sem CGO, executado como `nobody` (UID 65534), produziu quatro registros, nenhum rejeitado, análise `fixture` aceita e cinco intenções simuladas. A mídia e o shell foram encerrados naquela execução, conforme [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json). A mídia de dados não é um instalador offline. Comandos e limites do agente estão em [NATIVE-AGENT.md](NATIVE-AGENT.md).
+
+### Aplicação real restrita no LAB
+
+Em 08/12/2026, o ensaio `pfenforce` passou no guest CE 2.9.2 com 4 GiB e duas interfaces Hyper-V `Private`. Pacotes controlados por TAP confirmaram baseline, bloqueio de entrada e de saída, controle não afetado, liberação manual e parcial, nova revisão com duas intenções após decisão ARTEX `fixture` e novo bloqueio. O encaminhamento do pacote de teste reduziu seu TTL de 64 para 63; a expiração de 10 segundos restaurou o tráfego. As regras principais do PF permaneceram iguais e a limpeza dos recursos do ensaio foi confirmada. [Evidências e hashes](PF-LAB-VALIDATION.json).
+
+Ao final, o shell root foi fechado, o menu CE 2.9.2 voltou a ficar visível e o DVD foi ejetado, sem reiniciar a VM. As duas interfaces continuaram privadas.
+
+O adaptador `native/labpf` atua apenas no child anchor fixo `userrules/artex_lab` e nos endereços de documentação do ensaio. Não recarrega as regras globais nem encerra estados globalmente. O descritor TAP foi controlado por root com modo `0600`; o sysctl de abertura de TAP por usuário, já em `1`, permaneceu inalterado. A resposta analítica e as observações eram sintéticas: **não houve Suricata ao vivo, detecção de ataque real ou chamada à API**.
+
+Esse helper exige root e acionamento explícito de laboratório. Não é serviço, pacote de produção ou integração da NOC. A expiração depende da execução do helper; não há watchdog independente que remova o bloqueio após morte do processo.
 
 ### Demonstração EVE → contexto → ARTEX → política
 
@@ -115,9 +131,9 @@ O laboratório Hyper-V já iniciou a base oficial **CE 2.9.2**, build `20261204-
 
 A ISO Netgate fornecida continua intacta. O instalador oficial depende de Internet e não inclui os pacotes de instalação. O caminho inicial para reinstalação offline será uma imagem de disco de uma base oficial instalada e validada, com restauração ensaiada sem rede. Uma ISO própria completa é uma segunda etapa de engenharia, ainda não construída nem validada. O escopo e as condições de aceitação estão em [OFFLINE-INSTALLATION.md](OFFLINE-INSTALLATION.md).
 
-Uma decisão `would_block` e `applicationStatus: "simulation_only"` representam intenção de bloqueio. Nenhuma regra foi aplicada, nenhuma conexão foi encerrada e nenhum equipamento foi isolado.
+Uma decisão `would_block` e `applicationStatus: "simulation_only"` representam intenção no motor. O agente padrão não a aplica ao firewall. No ensaio PF explícito, o adaptador restrito confirmou ações reais sobre os pacotes do laboratório; isso não demonstra isolamento de equipamentos ou contenção de uma rede de produção.
 
-A CLI limita o arquivo de configuração a **64 KiB** antes de interpretar o JSON e cada linha/envelope JSONL a **16 KiB** antes de formar sua representação completa. UTF-8 inválido, JSON inválido e entradas acima desses limites interrompem a simulação. Dentro de cada envelope, o motor aplica ainda o limite de **8 KiB por evento** configurado no laboratório.
+A CLI Node.js de simulação limita o arquivo de configuração a **64 KiB** antes de interpretar o JSON e cada linha/envelope JSONL a **16 KiB** antes de formar sua representação completa. UTF-8 inválido, JSON inválido e entradas acima desses limites interrompem a simulação. Dentro de cada envelope, o motor aplica ainda o limite de **8 KiB por evento** configurado no laboratório. Os limites do agente Go estão em [NATIVE-AGENT.md](NATIVE-AGENT.md).
 
 ## Política de bloqueio
 
@@ -135,7 +151,7 @@ Os limites do laboratório são 1.024 entradas ativas, 60 novas entradas por min
 
 Cada evento admitido recebe uma revisão global crescente; suas ações compartilham essa revisão. Uma liberação condicional exige a revisão atual, impedindo que uma liberação atrasada de um episódio anterior remova uma nova admissão na mesma instância do motor. O contador não é reutilizado após expiração ou troca de identidade DHCP e rejeita novas admissões antes de transbordar. Ainda não existe persistência dessas revisões entre processos.
 
-## Três grupos para o futuro conector
+## Três grupos para a integração de produção
 
 | Alias proposto | Regra declarativa | Uso |
 | --- | --- | --- |
@@ -145,6 +161,8 @@ Cada evento admitido recebe uma revisão global crescente; suas ações comparti
 
 O detector `external_attack` inclui o **mesmo IP externo atribuído ao atacante** nos aliases de origem e destino; não inclui automaticamente a vítima. `suspicious_destination` inclui somente o destino externo. `lan_compromise` inclui somente o endereço interno que passou pela validação de vínculo do ativo.
 
+O ensaio `native/labpf` implementa apenas origem e destino em IPv4, com endereços e anchor fixos. A tabela acima descreve a integração de produção pretendida; quarentena LAN real, cobertura geral IPv6 e regras de uma rede real ainda não foram implementadas ou validadas.
+
 O bloqueio de destino é **global nas interfaces internas configuradas**: todos os clientes perdem acesso àquele IP. Não se limita ao cliente que originou o alerta. Essa abrangência atende à política de bloquear primeiro, mas pode interromper serviços compartilhados, CDN, VPN ou destinos usados legitimamente por outros clientes.
 
 As regras pretendidas ficam acima das permissões gerais, em todas as interfaces internas e nas duas famílias de endereços. O conector ainda terá de validar a ordem real diante de regras flutuantes, automáticas, NAT e demais configurações existentes. Aliases podem agrupar endereços IPv4 e IPv6, mas a regra também precisa cobrir a família correspondente. [Regras do pfSense](https://docs.netgate.com/pfsense/en/latest/firewall/configure.html), [aliases e famílias de endereços](https://docs.netgate.com/pfsense/en/latest/firewall/aliases-features.html).
@@ -153,9 +171,9 @@ As regras pretendidas ficam acima das permissões gerais, em todas as interfaces
 
 ### Conexões existentes e upload
 
-O plano informa intenção de encerrar estados relacionados ao IP remoto ou ao host em quarentena. O futuro conector deverá primeiro confirmar que aplicou a regra e depois encerrar seletivamente os estados correspondentes. Criar uma intenção não encerra uma sessão já aberta; o protótipo não acessa a tabela de estados. O tratamento de estados exige atenção especial às traduções de endereços e conexões em andamento. [Estados do firewall](https://docs.netgate.com/pfsense/en/latest/firewall/states.html).
+O plano informa intenção de encerrar estados relacionados ao IP remoto ou ao host em quarentena. O conector de produção deverá primeiro confirmar a regra e depois encerrar seletivamente os estados correspondentes. Criar uma intenção não encerra uma sessão já aberta; o ensaio PF não executa esse encerramento. O tratamento de estados exige atenção especial às traduções de endereços e conexões em andamento. [Estados do firewall](https://docs.netgate.com/pfsense/en/latest/firewall/states.html).
 
-As regras usam protocolo `any`: bloqueiam a comunicação inteira com o endereço selecionado, incluindo download e upload. Elas não identificam apenas um upload malicioso dentro de uma conexão criptografada. Conteúdo cifrado, serviços compartilhados e túneis limitam o que um sensor de rede consegue atribuir; não há descriptografia neste projeto.
+As regras declarativas usam protocolo `any`: pretendem bloquear a comunicação inteira com o endereço selecionado, incluindo download e upload. O ensaio TAP confirmou bloqueio de pacotes controlados nas duas direções e encaminhamento do pacote de teste; não avaliou aplicações ou uploads reais. Conteúdo cifrado, serviços compartilhados e túneis limitam a atribuição; não há descriptografia neste projeto.
 
 ## Eventos, origem e identidade do ativo
 
@@ -191,10 +209,10 @@ Não está previsto LLM grande nesse Celeron. O recorte atual pode solicitar an�
 
 1. Revisar os patches de Node.js após sua publicação e atualizar o runtime e `SECURITY-NODE.json` antes de habilitar qualquer serviço dependente dele; revisar também o toolchain Go escolhido.
 2. Inventariar a edição/build, kernel, patches e pacotes realmente instalados no pfSense; resolver as pendências de aplicabilidade e de correção registradas em `SECURITY-BASELINE.json`.
-3. Construir o pacote compatível com essa base e implementar o conector de aplicação, confirmação, reversão e encerramento seletivo de estados.
+3. Evoluir o adaptador restrito de LAB para um pacote e conector de produção, com aplicação, confirmação, reversão, recuperação após falha do processo e encerramento seletivo de estados.
 4. Implementar sensores confiáveis, ingestão autenticada, acompanhamento de vínculos/gerações e persistência com reconciliação após reinício.
 5. Avaliar as análises com dados benignos anonimizados, falsos positivos e falhas do provedor; definir fila, quotas, retenção e eventual redundância antes de habilitar a API.
 6. Conectar a dashboard a dados autenticados e preservar a distinção entre intenção, aplicação confirmada, falha e dado desatualizado.
 7. Validar recuperação administrativa, NAT, IPv4/IPv6, expiração, reinício e carga no equipamento Celeron antes de qualquer uso em produção.
 
-A análise não autoriza cada pacote ou cada bloqueio local. Os testes verificam os contratos de normalização, contexto, resposta analítica e política em simulação; não substituem testes de tráfego, atualização ou reinício no pfSense. Não houve chamada paga, aplicação de regra real ou certificação de ausência de vulnerabilidades.
+A análise não autoriza cada pacote ou cada bloqueio local. Os testes automatizados verificam os contratos do pipeline; o ensaio PF acrescenta uma prova de pacotes reais no escopo fixo do LAB. Ainda faltam validações de produção, atualização, reinício e carga. Não houve chamada paga nem certificação de ausência de vulnerabilidades.

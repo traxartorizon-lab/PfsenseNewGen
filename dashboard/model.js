@@ -34,12 +34,12 @@
   }));
 
   function createState() {
-    return { elapsed: 0, paused: false, selectedId: 'demo-003', filters: { risk: 'all', asset: 'all', query: '' } };
+    return { elapsed: 0, paused: false, selectedId: 'demo-003', filters: { risk: 'all', asset: 'all', query: '' }, releases: [], exceptions: [], audit: [] };
   }
   function now(state) { return BASE + state.elapsed * 1000; }
   function events(state) {
-    const end = now(state), start = end - 600000;
-    return templates.filter(e => BASE + e.offset * 1000 <= end && BASE + e.offset * 1000 >= start)
+    const end = now(state);
+    return templates.filter(e => BASE + e.offset * 1000 <= end)
       .map(e => ({ ...e, observedAt: BASE + e.offset * 1000, synthetic: true })).slice(-100);
   }
   function filtered(state) {
@@ -64,8 +64,9 @@
   function advance(state, seconds = 5) {
     if (!Number.isFinite(seconds) || seconds < 0) throw new Error('invalid_time_step');
     if (state.paused) return state;
-    return { ...state, elapsed: Math.min(END, state.elapsed + seconds) };
+    return { ...state, elapsed: Math.min(scenarioEnd(state), state.elapsed + seconds) };
   }
+  function scenarioEnd(state) { return Math.max(END, ...state.releases.map(item => (item.until - BASE) / 1000)); }
   function stage(event, timestamp) {
     const age = (timestamp - event.observedAt) / 1000;
     if (age < 2) return 'detected';
@@ -88,28 +89,90 @@
   function activeContainments(rows, timestamp) {
     const active = new Map();
     for (const event of rows) {
-      if (stage(event, timestamp) !== 'confirmed') continue;
+      if (!['confirmed', 'expired'].includes(stage(event, timestamp))) continue;
       for (const action of actions(event)) {
-        const key = action.alias + '|' + action.ip;
-        if (!active.has(key) || active.get(key).expiresAt < expiresAt(event)) {
-          active.set(key, { ...action, expiresAt: expiresAt(event), eventId: event.id });
-        }
+        const key = blockId(action, event.iface), previous = active.get(key);
+        const latest = !previous || event.observedAt >= previous.observedAt;
+        active.set(key, { ...(latest ? { ...action, id: key, iface: event.iface, revision: event.id,
+          eventId: event.id, observedAt: event.observedAt } : previous),
+        expiresAt: Math.max(previous?.expiresAt || 0, expiresAt(event)) });
       }
     }
-    return [...active.values()];
+    return [...active.values()].filter(block => block.expiresAt > timestamp);
+  }
+  function blockId(action, iface) { return action.alias + '|' + action.ip + '|' + iface; }
+  // Resolve the current revision globally before applying filters or releases.
+  // A later observation always changes revision, even with a shorter TTL.
+  function containments(state) {
+    const timestamp = now(state);
+    return activeContainments(events(state), timestamp).map(block => {
+      const exception = state.exceptions.find(item => item.blockId === block.id);
+      const release = state.releases.findLast(item => item.blockId === block.id && item.revision === block.revision && item.until > timestamp);
+      return { ...block, status: exception ? 'exception' : release ? 'released' : 'active', exception, release };
+    });
+  }
+  function containmentsForEvent(state, event) {
+    const ids = new Set(actions(event).map(action => blockId(action, event.iface)));
+    return containments(state).filter(block => ids.has(block.id));
+  }
+  function eventStatus(state, event) {
+    const original = stage(event, now(state));
+    if (original !== 'confirmed' && original !== 'expired') return original;
+    const blocks = containmentsForEvent(state, event), active = blocks.filter(block => block.status === 'active').length;
+    if (!blocks.length) return 'expired';
+    if (active === blocks.length) return 'confirmed';
+    if (active > 0) return 'partially_released';
+    return blocks.every(block => block.status === 'exception') ? 'exception' : 'released';
+  }
+  function validReason(reason) {
+    return typeof reason === 'string' && reason.trim().length >= 3 && reason.trim().length <= 160 && !/[\u0000-\u001f\u007f]/.test(reason);
+  }
+  // All operations below change this offline presentation state only.
+  function release(state, request) {
+    if (request.confirmed !== true) return { state, status: 'cancelled' };
+    if (!validReason(request.reason)) return { state, status: 'invalid_reason' };
+    if (request.mode !== 'temporary' && request.mode !== 'exception') return { state, status: 'invalid_mode' };
+    const minutes = request.minutes ?? 15;
+    if (request.mode === 'temporary' && ![15, 30, 60].includes(minutes)) return { state, status: 'invalid_duration' };
+    const block = containments(state).find(item => item.id === request.blockId);
+    if (!block) return { state, status: 'block_not_active' };
+    if (block.revision !== request.expectedRevision) return { state, status: 'stale_revision' };
+    if (block.status !== 'active') return { state, status: 'already_released' };
+    const record = Object.freeze({ id: 'manual-' + (state.audit.length + 1), type: request.mode === 'exception' ? 'exception_added' : 'temporary_release',
+      blockId: block.id, revision: block.revision, eventId: block.eventId, alias: block.alias, ip: block.ip, action: block.action, iface: block.iface,
+      reason: request.reason.trim(), at: now(state), until: request.mode === 'temporary' ? now(state) + minutes * 60000 : null,
+      actor: 'operador-demo', simulated: true, applicationStatus: 'simulation_only' });
+    return { state: { ...state,
+      releases: request.mode === 'temporary' ? [...state.releases, record] : state.releases,
+      exceptions: request.mode === 'exception' ? [...state.exceptions, record] : state.exceptions,
+      audit: [...state.audit, record] }, status: record.type, record };
+  }
+  function removeException(state, request) {
+    if (request.confirmed !== true) return { state, status: 'cancelled' };
+    if (!validReason(request.reason)) return { state, status: 'invalid_reason' };
+    const exception = state.exceptions.find(item => item.id === request.exceptionId);
+    if (!exception) return { state, status: 'exception_not_found' };
+    const record = Object.freeze({ ...exception, id: 'manual-' + (state.audit.length + 1), type: 'exception_removed',
+      exceptionId: exception.id, reason: request.reason.trim(), at: now(state) });
+    return { state: { ...state, exceptions: state.exceptions.filter(item => item.id !== exception.id), audit: [...state.audit, record] }, status: record.type, record };
   }
   function summary(state) {
-    const rows = filtered(state), timestamp = now(state), active = activeContainments(rows, timestamp);
+    const rows = filtered(state), timestamp = now(state);
+    const ids = new Set(rows.flatMap(event => actions(event).map(action => blockId(action, event.iface))));
+    const active = containments(state).filter(block => block.status === 'active' && ids.has(block.id));
     const riskCounts = { critical: 0, high: 0, suspected: 0 }, series = Array(10).fill(0);
     for (const e of rows) {
       riskCounts[e.risk]++;
-      const bin = Math.max(0, Math.min(9, Math.floor((e.observedAt - timestamp + 600000) / 60000)));
-      series[bin]++;
+      if (e.observedAt >= timestamp - 600000) {
+        const bin = Math.max(0, Math.min(9, Math.floor((e.observedAt - timestamp + 600000) / 60000)));
+        series[bin]++;
+      }
     }
     return { signals: rows.length, plans: active.length, assets: new Set(rows.map(e => e.asset.id)).size,
       quarantines: active.filter(a => a.action === 'quarantine_host').length, riskCounts, series };
   }
-  const stageLabels = Object.freeze({ detected: 'Sinal observado', analysis: 'Análise ilustrativa', requested: 'Contenção solicitada', confirmed: 'Contenção simulada', failed: 'Falha simulada', expired: 'Prazo encerrado' });
+  const stageLabels = Object.freeze({ detected: 'Sinal observado', analysis: 'Análise ilustrativa', requested: 'Contenção solicitada', confirmed: 'Contenção simulada', failed: 'Falha simulada', expired: 'Prazo encerrado', partially_released: 'Contenção parcial · simulação', released: 'Liberado manualmente · simulação', exception: 'Exceção manual · simulação' });
   root.NocModel = Object.freeze({ BASE, END, TTL, RISKS, ASSETS, createState, now, events, filtered, select,
-    withFilters, selected, advance, stage, expiresAt, analysisReady, hasRemoteFlow, actions, activeContainments, summary, stageLabels });
+    withFilters, selected, advance, scenarioEnd, stage, expiresAt, analysisReady, hasRemoteFlow, actions, activeContainments,
+    containments, containmentsForEvent, eventStatus, release, removeException, summary, stageLabels });
 })(globalThis);

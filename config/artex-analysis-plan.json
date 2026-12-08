@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "integrationStatus": "restricted_derivative_native_fixture_verified_on_pfsense",
-  "purpose": "Analisar evidências e contexto com um recorte restrito derivado do ARTEX, submetendo recomendações à validação local antes de admitir intenções de contenção em simulação.",
+  "integrationStatus": "restricted_derivative_and_explicit_lab_pf_packet_enforcement_verified",
+  "purpose": "Analisar evidências e contexto com um recorte restrito derivado do ARTEX, submetendo recomendações à validação local. Execução padrão em simulação; aplicação real validada somente pelo helper explícito de LAB com escopo fixo.",
   "sourceReference": {
     "snapshot": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
     "url": "https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9",
@@ -26,10 +26,58 @@
     "nativeRuntimeRequiresNode": false,
     "nativeFreeBSDExecutionVerified": true,
     "nativeValidationRecord": "NATIVE-VALIDATION.json",
-    "nativeExecutionScope": "Lote com quatro observações sintéticas, backend fixture, UID 65534; cinco intenções em memória, sem mutação do firewall.",
-    "operatingMode": "simulation_only",
-    "realFirewallActionsApplied": false,
+    "nativeExecutionScope": "Registro histórico NATIVE-VALIDATION.json: quatro observações sintéticas, backend fixture, UID 65534; cinco intenções em memória, sem mutação do firewall naquela execução.",
+    "operatingMode": "simulation_only_by_default",
+    "nativeDefaultAnalysisBackend": "none",
+    "realFirewallActionsApplied": true,
+    "realFirewallActionsScope": "Somente ensaio root explícito em cmd/artex-lab-enforce, usando native/labpf, TAP, endereços de documentação fixos e child anchor userrules/artex_lab; sem recarga global de regras ou encerramento global de estados.",
+    "localSourceValidationRecord": "LOCAL-SOURCE-VALIDATION.json",
+    "pfLabValidationRecord": "PF-LAB-VALIDATION.json",
     "dashboardConnectedToPipeline": false
+  },
+  "pfLabValidation": {
+    "validationDate": "2026-12-08",
+    "record": "PF-LAB-VALIDATION.json",
+    "status": "passed",
+    "productionApproved": false,
+    "actualPackets": true,
+    "syntheticObservationsAndAnalyzerResponse": true,
+    "analysisBackend": "fixture",
+    "nativeIntents": 2,
+    "openAIRequests": 0,
+    "ingressAndEgressBlocked": true,
+    "controlUnaffected": true,
+    "manualAndPartialReleaseVerified": true,
+    "freshRevisionBlocked": true,
+    "forwardedPacketTtl": { "before": 64, "after": 63 },
+    "expirySeconds": 10,
+    "expiryRestoredTraffic": true,
+    "mainRulesUnchanged": true,
+    "cleanupCompleted": true,
+    "persistentService": false,
+    "crossProcessWatchdog": false,
+    "liveSuricataOrRealAttackDetectionVerified": false
+  },
+  "currentChecks": {
+    "record": "PF-LAB-VALIDATION.json",
+    "goTopLevelTestsPassed": 98,
+    "goVetPassed": true,
+    "nodeTestsPassed": 109,
+    "dashboardTestsIncluded": 15,
+    "dashboardBrowserRenderVerified": false,
+    "localSourceChecksPassed": 6,
+    "localSourceEffectiveUid": 65534
+  },
+  "dashboardManualActions": {
+    "scope": "offline_synthetic_presentation_only",
+    "confirmationAndReasonRequired": true,
+    "temporaryReleaseMinutes": 15,
+    "newRiskRevisionMayReblockBeforeDeadline": true,
+    "deadlineRestoresOnlyStillLiveBlock": true,
+    "exceptions": "Manuais e removíveis, por IP exato, tipo de bloqueio e interface; alertas continuam visíveis.",
+    "auditAndExceptionsPersistent": false,
+    "firewallBackendConnected": false,
+    "operatorServerAuthenticationImplemented": false
   },
   "analysisRequirements": {
     "inputs": ["bounded_normalized_evidence", "evidence_ids", "pseudonymous_subject_and_peer_refs", "host_selected_candidates", "context_digest", "expiry"],
@@ -83,8 +131,22 @@
     "nativeGuestMemoryGiB": 4,
     "nativeGuestNetwork": "Duas interfaces em redes privadas; sem coleta real. LAN sintética 192.168.10.0/24 difere da LAN real 192.168.1.0/24.",
     "performanceMeasuredOnTargetHardware": false,
-    "fallback": "No simulador, intenções preventivas locais já admitidas não aguardam a análise nem dependem da disponibilidade da API. O conector de firewall ainda não existe."
+    "fallback": "Intenções preventivas locais já admitidas não aguardam a análise nem dependem da disponibilidade da API. O adaptador PF atual é restrito ao ensaio de LAB; o conector de produção ainda não existe."
   },
-  "notImplemented": ["sensor e ingestão autenticados", "conector de aplicação e confirmação pf/pfSense", "persistência e reconciliação após reinício", "sincronização real de DHCP/ARP/ND", "fila e quotas de serviço", "redundância de provedores ou modelo local", "dashboard ligada ao pipeline", "avaliação de detecção e desempenho no hardware alvo"],
-  "notes": "A implementação é um derivado restrito com pipeline nativo de laboratório executado no pfSense CE 2.9.2; não é o ARTEX completo, um endpoint defensivo encontrado no upstream ou um pacote pfSense operacional. A demonstração usa fixtures, não faz chamada paga e não aplica bloqueios reais. A ISO gerada contém somente dados e não é um instalador offline. Auditoria de kernel/backports e desempenho no hardware alvo continuam pendentes. Não há garantia de ausência de CVEs."
+  "hardwareProfiles": {
+    "high": {
+      "record": "profiles/high/profile.json",
+      "workspaceDirectory": "../pfsense high",
+      "sharedCore": true,
+      "runtimeConfigurationApplied": false,
+      "ramMinGiB": 8,
+      "cpuExactModelPending": true,
+      "complexLocalModelImplemented": false,
+      "modelFitIn8GiBGuaranteed": false,
+      "performanceMeasured": false,
+      "baseMedia": "Cópia verificada do Netgate Installer oficial 1.2, que exige Internet; não é novo instalador pfSense offline."
+    }
+  },
+  "notImplemented": ["sensor e ingestão autenticados", "pacote, serviço e conector de produção pf/pfSense", "watchdog independente após morte do helper", "persistência e reconciliação após reinício", "sincronização real de DHCP/ARP/ND", "fila e quotas de serviço", "redundância de provedores ou modelo local", "dashboard ligada ao pipeline/PF com autenticação de operador em servidor", "avaliação de detecção e desempenho no hardware alvo"],
+  "notes": "Derivado restrito executado no pfSense CE 2.9.2. A prova PF aplicou regras reais a pacotes controlados no LAB; observações e resposta analítica fixture permaneceram sintéticas, sem chamada à API ou detecção de ataque real. O agente padrão continua em simulação. Não é o ARTEX completo nem um pacote pfSense de produção. A ISO gerada contém dados e não é instalador offline. Auditoria de kernel/backports e desempenho no hardware alvo continuam pendentes; não há garantia de ausência de CVEs."
 }

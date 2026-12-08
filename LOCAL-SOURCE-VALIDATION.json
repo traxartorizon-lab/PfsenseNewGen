@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "validationDate": "2026-12-07",
+  "status": "verified_on_isolated_pfsense",
+  "productionApproved": false,
+  "buildId": "a2aac59096874c87b0a520f7516a0e07",
+  "agentSha256": "abec8a368a7ad6bc40064925237585abbeaf9939dd604cb9996d72b2ca93c201",
+  "localCheckSha256": "b7c77b6b551bf542a1e42fe91ede8ef0958be9cd5783f36de3a73fd36f77de1d",
+  "evidence": {
+    "method": "Leitura do JSON final no console Hyper-V do guest.",
+    "path": "artifacts/native/a2aac59096874c87b0a520f7516a0e07/local-source-console.png",
+    "sha256": "8f1184d28d62c10b3ba7e483c0608ecaf9df6092b9e90d10a607aee9062b2ac4"
+  },
+  "guest": { "release": "pfSense CE 2.9.2", "memoryGiB": 4, "privateAdapters": 2 },
+  "summary": {
+    "status": "passed",
+    "purpose": "synthetic_lab",
+    "checks": 6,
+    "records": 1,
+    "rejected": 0,
+    "activeBlocks": 2,
+    "effectiveUid": 65534,
+    "trustedLocalReadAccepted": true,
+    "writableLogRejected": true,
+    "symlinkLogRejected": true,
+    "cliIdentityFlagsRejected": 3,
+    "provenanceVerified": true,
+    "provenanceKind": "local_unix_mode_snapshot",
+    "sensorBootAuthenticated": false,
+    "analysisStatus": "disabled"
+  },
+  "checks": {
+    "windowsGoTopLevelTestsPassedAtBuild": 90,
+    "goVetPassed": true,
+    "freebsdLocalinputUnitBinaryPassed": true,
+    "nodeTestsPassed": 109,
+    "dashboardTestsIncluded": 15,
+    "dashboardBrowserRenderVerified": false
+  },
+  "scope": {
+    "operatingMode": "simulation_only",
+    "realSensorEvents": false,
+    "sensorProcessAuthenticated": false,
+    "continuousCollection": false,
+    "persistentReplayProtection": false,
+    "openAIRequestsMade": 0,
+    "localCheckModifiedFirewall": false,
+    "note": "A captura também mostra uma tentativa PF recusada no preflight, registrada separadamente; ela não invalida o teste da leitura local."
+  }
+}

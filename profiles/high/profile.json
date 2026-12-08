@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "name": "pfsense high",
+  "purpose": "higher_capacity_hardware_target",
+  "status": "descriptive_profile_only",
+  "production": false,
+  "sharedCore": {
+    "source": "../..",
+    "codeForked": false,
+    "defensivePolicy": "shared",
+    "analysis": "shared_restricted_artex_analysis"
+  },
+  "hardware": {
+    "cpuClass": "CPU mais potente, com maior numero de nucleos; modelo exato pendente",
+    "cpuExactModel": null,
+    "ramMinGiB": 8,
+    "targetRAM": "8 GiB ou mais"
+  },
+  "performance": {
+    "measured": false,
+    "benchmarkRequired": true
+  },
+  "localModel": {
+    "optional": true,
+    "implemented": false,
+    "benchmarkRequired": true,
+    "modelSelection": "planned_configuration_only",
+    "resourceBudgets": "planned_configuration_only",
+    "fitsIn8GiBGuaranteed": false
+  },
+  "existingInference": {
+    "defaultBackend": "none",
+    "localRulesRemainActive": true,
+    "openAIBackendAvailable": true,
+    "openAIRequiresExplicitOptIn": true
+  },
+  "liveBlockingImplemented": false,
+  "baseInstaller": {
+    "product": "Netgate Installer",
+    "version": "1.2",
+    "architecture": "amd64",
+    "official": true,
+    "artifactDirectory": "artifacts/media",
+    "file": "artifacts/media/netgate-installer-v1.2-RELEASE-amd64.iso",
+    "requiresInternet": true,
+    "offlinePfSenseISO": false,
+    "fixesInstalledPfSenseVersion": false
+  }
+}

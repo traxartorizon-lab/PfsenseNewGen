@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "validationDate": "2026-12-07",
-  "status": "official_base_and_native_fixture_verified_isolated",
+  "validationDate": "2026-12-08",
+  "status": "official_base_local_source_and_real_pf_lab_packets_verified_isolated",
   "productionApproved": false,
   "vm": {
     "name": "PfsenseLigth-Lab",
@@ -23,8 +23,9 @@
     "consoleBuildIdentifier": "20261204-0514",
     "installerMediaEjectedAfterVerifiedBoot": true,
     "guestArtexInstalled": true,
-    "guestArtexScope": "Recorte analítico e agente nativo em lote sintético, sem serviço nem conector pf.",
+    "guestArtexScope": "Recorte analítico e agente padrão em simulação; helper root separado aplicou e reverteu regras reais somente no ensaio PF de LAB, sem serviço de produção.",
     "nativeValidationRecord": "NATIVE-VALIDATION.json",
+    "nativeBatchResultScope": "Resultado histórico do lote sem privilégios, preservado no registro nativo; prova PF posterior em PF-LAB-VALIDATION.json.",
     "nativeBatchExecutedUnprivileged": true,
     "nativeEffectiveUid": 65534,
     "nativeFixtureRecords": 4,
@@ -37,7 +38,87 @@
     "serviceInstalled": false,
     "actualLanCidr": "192.168.1.0/24",
     "syntheticPolicyLanCidr": "192.168.10.0/24",
-    "realTrafficCollected": false
+    "realTrafficCollected": false,
+    "trafficCollectionScope": "Sem coleta de tráfego de uma rede real; somente pacotes controlados gerados para a prova PF de LAB.",
+    "controlledTestPacketsGenerated": true
+  },
+  "localSourceValidation": {
+    "record": "LOCAL-SOURCE-VALIDATION.json",
+    "checksPassed": 6,
+    "effectiveUid": 65534,
+    "trustedLocalReadAccepted": true,
+    "writableLogRejected": true,
+    "symlinkLogRejected": true,
+    "cliIdentityFlagsRejected": 3,
+    "sensorProcessOrBootAuthenticated": false
+  },
+  "pfLabValidation": {
+    "record": "PF-LAB-VALIDATION.json",
+    "status": "passed",
+    "production": false,
+    "helper": "artex-analysis/cmd/artex-lab-enforce",
+    "adapter": "artex-analysis/native/labpf",
+    "requiresRoot": true,
+    "anchor": "userrules/artex_lab",
+    "scope": "Endereços de documentação fixos, pacotes ICMP/ARP controlados por TAP; sem recarga global de regras ou encerramento global de estados.",
+    "actualPackets": true,
+    "baselinePassed": true,
+    "ingressBlocked": true,
+    "egressBlocked": true,
+    "controlUnaffected": true,
+    "manualReleaseRestored": true,
+    "partialReleaseVerified": true,
+    "freshRevisionBlocked": true,
+    "uploadForwardingVerified": true,
+    "forwardedPacketTtl": { "before": 64, "after": 63 },
+    "leaseSeconds": 10,
+    "ttlRestored": true,
+    "mainRulesUnchanged": true,
+    "cleanupCompleted": true,
+    "tapDescriptorOwner": "root",
+    "tapDescriptorMode": "0600",
+    "tapUserOpenSysctlBefore": 1,
+    "tapUserOpenSysctlAfter": 1,
+    "analysisBackend": "fixture",
+    "syntheticObservationsAndAnalyzerResponse": true,
+    "nativeIntents": 2,
+    "openAIRequests": 0,
+    "liveSuricataConnected": false,
+    "realAttackDetectionVerified": false,
+    "crossProcessWatchdog": false,
+    "finalState": {
+      "rootShellClosed": true,
+      "guestAtStandardMenu": true,
+      "dataIsoEjected": true,
+      "guestRebooted": false,
+      "privateNetworkAdapters": 2
+    }
+  },
+  "currentChecks": {
+    "record": "PF-LAB-VALIDATION.json",
+    "goTopLevelTestsPassed": 98,
+    "goVetPassed": true,
+    "nodeTestsPassed": 109,
+    "dashboardTestsIncluded": 15,
+    "dashboardBrowserRenderVerified": false
+  },
+  "dashboard": {
+    "manualReleaseRequiresConfirmationAndReason": true,
+    "temporaryReleaseMinutes": 15,
+    "newRiskRevisionMayReblock": true,
+    "exactIpActionInterfaceExceptionsRemovable": true,
+    "auditAndExceptionsInMemoryOnly": true,
+    "pfBackendConnected": false,
+    "operatorServerAuthenticationImplemented": false
+  },
+  "highProfile": {
+    "record": "profiles/high/profile.json",
+    "workspaceDirectory": "../pfsense high",
+    "sharedCore": true,
+    "runtimeProfileImplemented": false,
+    "complexLocalModelImplemented": false,
+    "baseInstallerCopyVerified": true,
+    "newOfflineInstallerCreated": false
   },
   "media": {
     "localCopyVerified": true,
@@ -79,7 +160,8 @@
   },
   "remaining": [
     "Verificar patches, kernel e pacotes efetivamente instalados, e configurar credenciais antes de exposição.",
-    "Implementar coleta autenticada, persistência, reconciliação e aplicação nativa de regras; a execução FreeBSD atual usa somente fixtures em simulação.",
+    "Implementar coleta autenticada, persistência, reconciliação e integração de produção; a prova de aplicação PF real permanece restrita ao LAB com sinais e resposta analítica sintéticos.",
+    "Implementar pacote/daemon, recuperação após morte do processo e backend autenticado para os controles da NOC; ainda não existe watchdog independente.",
     "Medir memória, latência, detecção e carga no hardware alvo; GOMEMLIMIT=64MiB não é teto rígido nem benchmark.",
     "Produzir e ensaiar restauração offline; a ISO nativa criada contém dados, sem boot, e não é um instalador offline."
   ]

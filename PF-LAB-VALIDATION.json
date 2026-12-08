@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "validationDate": "2026-12-08",
+  "status": "actual_pf_packet_enforcement_verified_in_isolated_vm",
+  "productionApproved": false,
+  "build": {
+    "id": "20e0b61b03fa43a3ab343d8d0fcfcb35",
+    "goVersion": "1.27.4",
+    "target": "freebsd/amd64",
+    "cgoEnabled": false,
+    "externalModules": [],
+    "agentSha256": "abec8a368a7ad6bc40064925237585abbeaf9939dd604cb9996d72b2ca93c201",
+    "pfEnforceSha256": "534cce449b71da00c055d957c51caf6993b3981d364e4df6e765dda6e4fddccd",
+    "dataIsoSha256": "93cb7f06b39964a500c6a5de5605d90e1cd0de7791026ea2d01e0130dbcd8d6e",
+    "manifestSha256": "5e4b6741a15715e23144b2cc7be81844d7e91e725cdbbe3de51294ad0f0271c6",
+    "dataIsoBytes": 67108864,
+    "dataIsoBootable": false,
+    "sourceFilesMatchedToBuild": 45
+  },
+  "evidence": {
+    "method": "Inspeção do JSON final no console Hyper-V, com retorno ao prompt.",
+    "path": "artifacts/native/20e0b61b03fa43a3ab343d8d0fcfcb35/pf-automation-verified.png",
+    "sha256": "1126f0c2ecce19ced3be2774b9301f79027be068e5ac9cd90dd353019a08bef9"
+  },
+  "guest": {
+    "vm": "PfsenseLigth-Lab",
+    "release": "pfSense CE 2.9.2",
+    "consoleBuild": "20261204-0514",
+    "memoryGiB": 4,
+    "privateNetworkAdapters": 2,
+    "anchor": "userrules/artex_lab",
+    "testAddresses": [
+      "203.0.113.1",
+      "203.0.113.9",
+      "203.0.113.10"
+    ]
+  },
+  "checks": {
+    "goTopLevelTestsPassed": 98,
+    "goTestsFailed": 0,
+    "goVetPassed": true,
+    "nodeTestsPassed": 109,
+    "dashboardTestsIncluded": 15,
+    "dashboardBrowserRenderVerified": false,
+    "freebsdLocalinputUnitBinaryPassed": true,
+    "localSourceChecksPassed": 6,
+    "localSourceEffectiveUid": 65534
+  },
+  "summary": {
+    "status": "passed",
+    "labOnly": true,
+    "production": false,
+    "syntheticObservations": true,
+    "syntheticAnalyzer": true,
+    "analysisBackend": "fixture",
+    "restrictedAnalysisValidated": true,
+    "openAIRequests": 0,
+    "nativeIntents": 2,
+    "isolatedVnet": false,
+    "transport": "tap",
+    "isolatedVirtualInterface": true,
+    "tapUserOpen": 1,
+    "actualPackets": true,
+    "baselinePassed": true,
+    "localPreventionBlocked": true,
+    "ingressBlocked": true,
+    "egressBlocked": true,
+    "controlUnaffected": true,
+    "manualReleaseRestored": true,
+    "partialReleaseVerified": true,
+    "uploadForwardingVerified": true,
+    "freshRevisionBlocked": true,
+    "ttlRestored": true,
+    "leaseSeconds": 10,
+    "mainRulesUnchanged": true,
+    "cleanupCompleted": true,
+    "crossProcessWatchdog": false
+  },
+  "limits": {
+    "liveAttackDetectionVerified": false,
+    "realSuricataSensorConnected": false,
+    "productionFirewallAdapter": false,
+    "persistentService": false,
+    "dashboardConnectedToFirewall": false,
+    "operatorAuthenticationBackend": false,
+    "persistentExceptionsAndAudit": false,
+    "kernelBackportAuditComplete": false,
+    "targetCeleronPerformanceMeasured": false,
+    "complexLocalModelImplemented": false,
+    "offlinePfSenseInstallerCreated": false,
+    "note": "A prova aplica regras reais e usa pacotes ICMP/ARP controlados; os eventos e a resposta analítica são sintéticos. Não demonstra classificação por um modelo real."
+  },
+  "finalState": {
+    "rootShellClosed": true,
+    "guestAtStandardMenu": true,
+    "dataIsoEjected": true,
+    "guestRebooted": false,
+    "menuCaptureSha256": "2152f7346fdca13fb1101a9bc3b2f7194489d5de2edf693ba886659ed791e4cf"
+  }
+}

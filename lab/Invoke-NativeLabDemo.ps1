@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','ExitShell')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -22,7 +22,7 @@ try {
  & (Join-Path $PSScriptRoot 'Invoke-LabMenu.ps1') -RunId $snapshotId -Action Snapshot
  $snapshot=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$snapshotId+'.json')) -Raw | ConvertFrom-Json
  if ($snapshot.status -ne 'captured' -or $snapshot.frameSha256 -ne $ExpectedFrameSha256) { throw 'Guest frame changed; inspect before retry.' }
- if ($Action -eq 'ExitShell') { $command='exit' } else {
+ if ($Action -eq 'CleanupLabAnchor') { $command='/sbin/pfctl -a userrules/artex_lab -F rules && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T kill && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T kill' } elseif ($Action -eq 'ExitShell') { $command='exit' } elseif ($Action -eq 'RebootGuest') { $command='/sbin/shutdown -r now' } elseif ($Action -eq 'InspectFirewall') { $command='/sbin/pfctl -sr | /usr/bin/grep anchor; /sbin/sysctl kern.features.vimage; /sbin/ifconfig -C' } elseif ($Action -eq 'InspectPFPreflight') { $command='/bin/ls -ld /var /var/run /var/run/pfsense-ligth-labpf.lock; /sbin/pfctl -a userrules/artex_lab -sr; /sbin/pfctl -a userrules/artex_lab -s Tables; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T show' } elseif ($Action -eq 'InspectLabTools') { $command='/bin/ls -ld /sbin/ifconfig /usr/sbin/jail /usr/sbin/jexec /usr/sbin/jls /sbin/ping /sbin/sysctl /sbin/kldload /boot/kernel/if_epair.ko' } else {
   $build=Get-Content -LiteralPath (Join-Path $root 'artifacts\native\latest-build.json') -Raw | ConvertFrom-Json
   if ($build.status -ne 'built' -or $build.relativeDirectory -notmatch '^artifacts[\\/]native[\\/][a-f0-9]{32}$' -or $build.freebsdSha256 -notmatch '^[a-f0-9]{64}$' -or $build.manifestSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid native build record.' }
   $image=Join-Path (Join-Path $root $build.relativeDirectory) 'pfsense-ligth-native-data.iso'
@@ -32,6 +32,22 @@ try {
 set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfsense-ligth-lab; if mount_cd9660 -o ro /dev/cd0 "$m"; then trap "umount \"$m\" && rmdir \"$m\"" EXIT; else rmdir "$m"; exit 70; fi; [ "$(sha256 -q "$m/manifest.json")" = "__MANIFEST__" ] || exit 71; [ "$(sha256 -q "$m/agent")" = "__AGENT__" ] || exit 72; if [ -L "$d" ]; then exit 73; fi; if [ -e "$d" ]; then [ -d "$d" ] && [ "$(stat -f %u "$d")" = 0 ] && [ "$(stat -f %Lp "$d")" = 755 ] || exit 74; else install -d -m 0755 -o root -g wheel "$d"; fi; for f in agent policy.json eveconf.json eve.jsonl; do if [ -L "$d/$f" ]; then exit 75; fi; install -m 0444 -o root -g wheel "$m/$f" "$d/$f"; done; chmod 0555 "$d/agent"; printf "NATIVE_LAB_RESULT\n"; env GOMEMLIMIT=64MiB su -m nobody -c "$d/agent -config $d/policy.json -source-config $d/eveconf.json -input $d/eve.jsonl -lab-envelopes -lab-retime -analysis fixture -compact"; umount "$m"; rmdir "$m"; trap - EXIT
 '@
   $body=$body.Replace('__MANIFEST__',$build.manifestSha256).Replace('__AGENT__',$build.freebsdSha256)
+  if ($Action -in @('RunLocalSourceChecks','RunAutomationChecks')) {
+   if ($build.localCheckSha256 -notmatch '^[a-f0-9]{64}$' -or $build.localTestsSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Missing local source laboratory hashes.' }
+   $checks='[ "$(sha256 -q "$m/localcheck")" = "'+$build.localCheckSha256+'" ] || exit 76; [ "$(sha256 -q "$m/localtests")" = "'+$build.localTestsSha256+'" ] || exit 77; '
+   $body=$body.Replace('for f in agent policy.json eveconf.json eve.jsonl;', $checks+'for f in agent policy.json eveconf.json eve.jsonl localcheck localtests;')
+   $start=$body.IndexOf('chmod 0555 "$d/agent";')
+   if ($start -lt 0) { throw 'Unexpected fixed guest template.' }
+   $body=$body.Substring(0,$start)+'chmod 0555 "$d/agent" "$d/localcheck" "$d/localtests"; t=$(mktemp -d "$d/testtmp.XXXXXX"); printf "LOCAL_SOURCE_UNIT_RESULT\n"; env TMPDIR="$t" "$d/localtests" -test.v; rmdir "$t"; printf "LOCAL_SOURCE_LAB_RESULT\n"; "$d/localcheck"; umount "$m"; rmdir "$m"; trap - EXIT'
+   if ($Action -eq 'RunAutomationChecks') {
+    if ($build.pfEnforceSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Missing PF laboratory verifier hash.' }
+    $check='[ "$(sha256 -q "$m/pfenforce")" = "'+$build.pfEnforceSha256+'" ] || exit 78; '
+    $body=$body.Replace('for f in agent policy.json eveconf.json eve.jsonl localcheck localtests;', $check+'for f in agent policy.json eveconf.json eve.jsonl localcheck localtests pfenforce;')
+    $body=$body.Replace('chmod 0555 "$d/agent" "$d/localcheck" "$d/localtests";', 'chmod 0555 "$d/agent" "$d/localcheck" "$d/localtests" "$d/pfenforce";')
+    $body=$body.Replace('"$d/localcheck"; umount', '"$d/localcheck"; printf "PF_AUTOMATION_LAB_RESULT\n"; "$d/pfenforce"; umount')
+   }
+  }
+  if ($Action -eq 'RunAutomationChecks' -and ($body.IndexOf('PF_AUTOMATION_LAB_RESULT') -lt 0 -or $body.IndexOf($build.pfEnforceSha256) -lt 0)) { throw 'PF verification command not present.' }
   $command='/bin/sh -c '+[char]39+$body.Trim()+[char]39
  }
  $system=Get-WmiObject -Namespace 'root\virtualization\v2' -Class Msvm_ComputerSystem -Filter ("Name='"+$vm.Id.ToString()+"'") -ErrorAction Stop

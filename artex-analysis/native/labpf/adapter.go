@@ -38,6 +38,7 @@ var (
 	ErrStaleRevision       = errors.New("stale_lab_pf_revision")
 	ErrRollback            = errors.New("lab_pf_rollback_failed")
 	ErrOutputLimit         = errors.New("lab_pf_output_limit")
+	ErrModeConflict        = errors.New("mixed_lab_pf_operation_modes")
 	ifacePattern           = regexp.MustCompile(`^(epair[0-9]{1,4}a|tap[0-9]{1,4})$`)
 	idPattern              = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,128}$`)
 )
@@ -76,6 +77,8 @@ type Adapter struct {
 	revisions                  map[string]uint64
 	seen                       map[string]bool
 	lastNow                    time.Time
+	mode                       operationMode
+	operators                  map[string]operatorIntent
 }
 
 // newWithRunner is private: only the platform constructor can install the real
@@ -359,6 +362,9 @@ func (a *Adapter) Apply(block policy.Block, now time.Time) error {
 	if !a.installed || a.closed {
 		return ErrNotInstalled
 	}
+	if a.mode == operatorMode {
+		return ErrModeConflict
+	}
 	table := tableFor(block.Action)
 	expires, err := time.Parse(time.RFC3339Nano, block.ExpiresAt)
 	if table == "" || block.Alias != table || block.IP != AttackerIP || block.Family != 4 || block.ApplicationStatus != "simulation_only" ||
@@ -374,6 +380,7 @@ func (a *Adapter) Apply(block policy.Block, now time.Time) error {
 	if len(a.seen) >= 128 {
 		return ErrInvalidBlock
 	}
+	a.mode = regularMode
 	if err := a.guard(); err != nil {
 		return ErrScope
 	}
@@ -454,6 +461,9 @@ func (a *Adapter) Release(action string, revision uint64) error {
 	if !a.installed || a.closed {
 		return ErrNotInstalled
 	}
+	if a.mode == operatorMode {
+		return ErrModeConflict
+	}
 	if err := a.verifyMain(); err != nil {
 		return err
 	}
@@ -477,6 +487,9 @@ func (a *Adapter) Expire(now time.Time) error {
 	}
 	if now.IsZero() || now.Before(a.lastNow) {
 		return ErrInvalidBlock
+	}
+	if a.mode == operatorMode {
+		return a.expireOperator(now)
 	}
 	if err := a.verifyMain(); err != nil {
 		return err
@@ -522,6 +535,7 @@ func (a *Adapter) cleanupOwned() error {
 		a.touched, a.installed = false, false
 		a.childVerified = false
 		clear(a.leases)
+		clear(a.operators)
 	}
 	return result
 }

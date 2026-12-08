@@ -45,3 +45,7 @@ Os sinais e a resposta analítica foram sintéticos, com zero chamadas à API. N
 As verificações atuais passaram 98 testes Go, `go vet` e 109 testes Node, incluindo 15 da NOC. A renderização em navegador não foi validada. **Desbloquear**, liberação temporária de 15 minutos, novas suspeitas, exceções exatas, remoção e auditoria da NOC continuam apenas na demonstração em memória, sem ligação ao PF ou autenticação de operador em servidor. O perfil [High](../profiles/high/README.md) compartilha o núcleo e é descritivo; não implementa um modelo local mais complexo nem um novo instalador offline.
 
 Ainda é necessário revisar patches/kernel/backports, medir consumo e implementar coleta autenticada, persistência, reconciliação e integração de produção. A ISO de dados não instala pfSense; a mídia offline segue [OFFLINE-INSTALLATION.md](../OFFLINE-INSTALLATION.md) e ainda não está pronta.
+
+## Revalidação de segurança de 08/12
+
+Go 1.27.5: 121 testes e vet aprovados, mídia recompilada e ensaio PF repetido com sucesso. Node 24.23.0: 119 testes. PHP da VM: lint de cinco arquivos e 35 verificações do gateway. O controlador NOC e o transporte local estão preparados, mas ainda faltam o daemon e a validação operacional pelo webConfigurator. Pendências e hashes em [SECURITY-DEPENDENCIES.json](../SECURITY-DEPENDENCIES.json); os resultados anteriores acima são históricos.

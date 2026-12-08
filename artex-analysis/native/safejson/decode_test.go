@@ -48,3 +48,10 @@ func TestResourceLimits(t *testing.T) {
 		t.Fatal("nonpointer accepted")
 	}
 }
+
+func TestExplicitLargeStateBudgetDoesNotWidenSmallCallers(t *testing.T) {
+	data := []byte(`{"value":"` + strings.Repeat("x", 140000) + `"}`)
+	if Validate(data, 1048576) != nil || Validate(data, 131072) == nil || Validate([]byte(`{}`), 1048577) == nil {
+		t.Fatal("explicit state and request budgets were not enforced")
+	}
+}

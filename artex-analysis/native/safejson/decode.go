@@ -8,16 +8,18 @@ import (
 	"io"
 	"reflect"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
 var ErrInvalid = errors.New("invalid_json")
 var rawType = reflect.TypeOf(json.RawMessage{})
+var timeType = reflect.TypeOf(time.Time{})
 
 // Validate rejects duplicates, invalid UTF-8, trailing values and excessive
 // nesting before a typed decoder can overwrite or allocate a full object graph.
 func Validate(data []byte, max int) error {
-	if max <= 0 || max > 131072 || len(data) == 0 || len(data) > max || !utf8.Valid(data) {
+	if max <= 0 || max > 1048576 || len(data) == 0 || len(data) > max || !utf8.Valid(data) {
 		return ErrInvalid
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -122,6 +124,17 @@ func shape(value any, typ reflect.Type, allowUnknown bool, depth int) error {
 		if typ == rawType {
 			return nil
 		}
+	}
+	if typ == timeType {
+		text, ok := value.(string)
+		if !ok || len(text) > 35 {
+			return ErrInvalid
+		}
+		_, err := time.Parse(time.RFC3339Nano, text)
+		if err != nil {
+			return ErrInvalid
+		}
+		return nil
 	}
 	if value == nil {
 		return ErrInvalid

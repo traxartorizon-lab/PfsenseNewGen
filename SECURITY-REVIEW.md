@@ -1,0 +1,21 @@
+# Auditoria de 08/12/2026
+
+**A varredura do código passou; a base do laboratório ainda tem pendências.** Inventário, hashes e resultados: [SECURITY-DEPENDENCIES.json](SECURITY-DEPENDENCIES.json). Não há garantia de ausência de vulnerabilidades.
+
+- Aplicação sem módulos Go externos, pacotes npm ou Composer. PHP e bibliotecas nativas pertencem à base pfSense.
+- Go atualizado para **1.27.5**, com checksum oficial, incorporando correções de JSON/MIME/HTTP. Passaram 121 testes, vet e o ensaio de pacotes no PF isolado. [Release oficial](https://go.dev/doc/devel/release#go1.27.5).
+- `govulncheck v1.10.0`: saída zero, nenhum registro de símbolo vulnerável em FreeBSD/amd64 e Windows/amd64. A base informou atualização em **04/12**, anterior ao boletim Go de 08/12; o compilador foi atualizado independentemente do scanner. Repetir: `./lab/Test-DependencySecurity.ps1`, com as ferramentas locais verificadas. O script não instala ferramentas e consulta `vuln.go.dev`.
+- Node local 24.23.0: checksum e Authenticode válidos; 119 testes aprovados. Aviso **HIGH** aguarda correção prevista para 09/12. O driver Node `--openai` fica bloqueado até revisão aprovada em `SECURITY-NODE.json`. Node não executa no firewall. [Boletim oficial](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+
+| Base observada | Pendência |
+|---|---|
+| nginx 1.30.7_3 | Faixa upstream da CVE-2026-132779. `ssl_early_data` ausente na configuração webConfigurator e nos includes conferidos; padrão `off`, mitigando essa condição. Teste de configuração passou. Backport/correção do fornecedor não comprovado. [Avisos](https://nginx.org/en/security_advisories.html), [diretiva](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_early_data). |
+| OpenSSL 3.5.7 | Correções posteriores 3.5.8–3.5.10; aplicabilidade e backports pendentes. [Notas oficiais](https://www.openssl-library.org/news/openssl-3.5-notes/index.html). |
+| Expat 2.10.0 | Upstream 2.11.0 corrige CVE-2026-124317, CVE-2026-128241 e CVE-2026-134703. Conferir APIs usadas e backports. [Changelog](https://github.com/libexpat/libexpat/blob/R_2_11_0/expat/Changes). |
+| PHP 8.5.13, curl 8.23.0, libxml2 2.15.3 e kernel | Inventariados; auditoria completa de extensões, configuração e patches pendente. |
+
+Versões upstream servem para triagem; backports precisam de comprovação. A VM continua em redes `Private`; nenhum exploit ou amostra maliciosa foi baixado. Atualizações da base devem respeitar o canal oficial compatível do pfSense. Produção continua pendente.
+
+A revisão do NOC corrigiu a liberação antiga que contornava a revisão do operador, acrescentou reconferência do backend antes das respostas RPC e unificou respostas em até 1 MiB. Os testes cobrem falhas, replay, revisões, restauração e nova suspeita.
+
+O gateway passou lint de cinco arquivos e 35 verificações no PHP da VM. **Esses contratos usam stubs de privilégios e não provam autenticação/CSRF nativos.** Controlador, armazenamento, transporte e frontend estão preparados; daemon e conexão operacional NOC→PF ainda faltam.

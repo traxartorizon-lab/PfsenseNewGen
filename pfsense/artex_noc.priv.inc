@@ -1,0 +1,8 @@
+<?php
+/* Install in /usr/local/pkg/priv. priv.inc loads package definitions natively.
+ * This grants nothing to existing login/dashboard users. Assign explicitly. */
+$priv_list['page-artex-noc-read'] = [
+    'name' => gettext('WebCfg - ARTEX NOC: Read'),
+    'descr' => gettext('Read ARTEX NOC laboratory status. Does not authorize changes.'),
+    'match' => ['artex_noc.php', 'artex_noc_api.php'],
+];

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="artex-csrf" content="%%CSRF_TOKEN%%">
+  <meta name="artex-can-write" content="%%CAN_WRITE%%">
+  <meta name="artex-operator" content="%%OPERATOR%%">
+  <title>ARTEX · NOC conectado</title>
+  <link rel="stylesheet" href="/artex-noc/dashboard.css">
+  <link rel="stylesheet" href="/artex-noc/connected.css">
+  <script type="module" src="/artex-noc/connected.js"></script>
+</head>
+<body class="connected-console">
+  <a class="skip-link" href="#main">Ir para os bloqueios</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="ARTEX NOC">
+      <span class="connected-brand" aria-hidden="true">A</span>
+      <nav class="sidebar-navigation" aria-label="Seções">
+        <a class="nav-icon is-active" href="#main" title="Bloqueios" aria-label="Bloqueios">◈</a>
+        <a class="nav-icon" href="#exceptions" title="Exceções" aria-label="Exceções">◇</a>
+        <a class="nav-icon" href="#audit" title="Auditoria" aria-label="Auditoria">≡</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot muted-dot" id="connectionDot"></span><span>NOC</span></div>
+    </aside>
+    <main class="main-content" id="main">
+      <header class="topbar">
+        <div class="brand-wordmark"><strong>ARTEX <span>Security</span></strong><span class="edition">NOC CONECTADO</span></div>
+        <span class="demo-badge" id="modeLabel">Laboratório: eventos sintéticos</span>
+        <div class="connected-operator"><span>Operador autenticado</span><strong id="operatorLabel">Carregando…</strong></div>
+      </header>
+      <div class="page-heading">
+        <div><p class="eyebrow">CONTENÇÃO · ESTADO DO SERVIDOR</p><h1>Centro de operações<span class="heading-dot">.</span></h1>
+          <p class="page-subtitle">Bloqueios, liberações e exceções confirmados pelo backend.</p>
+          <p class="admin-note" id="permissionLabel">Verificando privilégios e conexão…</p></div>
+        <div class="page-actions"><button class="button button-primary" id="refreshButton" type="button">Atualizar agora</button></div>
+      </div>
+      <section class="connection-strip" aria-label="Conexão com o servidor">
+        <div><strong id="connectionLabel" role="status">Conectando ao backend…</strong><p id="lastUpdate">Última atualização: aguardando</p></div>
+        <span>Consulta automática a cada 2 segundos</span>
+      </section>
+      <p class="connected-warning" id="staleWarning" role="alert">Comandos indisponíveis até receber um estado válido e saudável.</p>
+      <div class="metrics" aria-label="Resumo do estado recebido">
+        <article class="metric-card"><div class="metric-heading">Bloqueios ativos</div><div class="metric-number cyan-text" id="activeCount">—</div><p class="metric-foot">Status confirmado: bloqueado</p></article>
+        <article class="metric-card"><div class="metric-heading">Pendentes</div><div class="metric-number amber-text" id="pendingCount">—</div><p class="metric-foot">Aguardando confirmação</p></article>
+        <article class="metric-card"><div class="metric-heading">Liberados temporariamente</div><div class="metric-number" id="releasedCount">—</div><p class="metric-foot">Novo risco pode bloquear novamente</p></article>
+        <article class="metric-card"><div class="metric-heading">Exceções permanentes</div><div class="metric-number" id="exceptionCount">—</div><p class="metric-foot">Alertas continuam visíveis</p></article>
+      </div>
+      <p class="operation-status connected-operation" id="operationStatus" role="status" aria-live="polite">Nenhum comando enviado nesta sessão.</p>
+      <section class="panel connected-panel" aria-labelledby="blocksTitle">
+        <div class="panel-heading"><div><p class="eyebrow">CONTENÇÕES REGISTRADAS</p><h2 id="blocksTitle">Bloqueios e liberações</h2></div><span class="subtle-badge" id="sequenceLabel">SEQUÊNCIA —</span></div>
+        <p class="panel-description">O desbloqueio afeta somente o IP, o tipo de bloqueio e a interface escolhidos. A tabela mantém o histórico recebido.</p>
+        <div class="table-scroll"><table><caption class="sr-only">Estado dos bloqueios no backend</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Interface / alias</th><th scope="col">Risco</th><th scope="col">Observação / validade</th><th scope="col">Estado / motivo</th><th scope="col">Ação manual</th></tr></thead><tbody id="blocksBody"></tbody></table></div>
+        <p class="empty-state" id="blocksEmpty">Aguardando estado do servidor.</p>
+      </section>
+      <section class="panel connected-panel" id="exceptions" aria-labelledby="exceptionsTitle">
+        <div class="panel-heading"><div><p class="eyebrow">ESCOPO EXATO · IP + TIPO + INTERFACE</p><h2 id="exceptionsTitle">Exceções permanentes</h2></div></div>
+        <p class="panel-description">Exceções preservam os alertas. A remoção permite nova contenção conforme a política; o estado final é confirmado pelo servidor.</p>
+        <div class="table-scroll"><table><caption class="sr-only">Exceções permanentes registradas</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Interface</th><th scope="col">Motivo</th><th scope="col">Operador / criação</th><th scope="col">Ação manual</th></tr></thead><tbody id="exceptionsBody"></tbody></table></div>
+        <p class="empty-state" id="exceptionsEmpty">Aguardando estado do servidor.</p>
+      </section>
+      <section class="panel connected-panel" id="audit" aria-labelledby="auditTitle">
+        <div class="panel-heading"><div><p class="eyebrow">REGISTRO DO SERVIDOR</p><h2 id="auditTitle">Auditoria de operações</h2></div></div>
+        <p class="panel-description">Identidade, resultado e horário informados pelo backend autenticado.</p>
+        <div class="table-scroll"><table><caption class="sr-only">Auditoria do servidor</caption><thead><tr><th scope="col">Horário / operador</th><th scope="col">Operação</th><th scope="col">Bloqueio</th><th scope="col">Motivo</th><th scope="col">Resultado</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+        <p class="empty-state" id="auditEmpty">Aguardando estado do servidor.</p>
+      </section>
+      <footer class="console-footer"><div>ARTEX NOC · laboratório · API autenticada na mesma origem</div><span>Relógio de validade baseado no horário do servidor</span></footer>
+      <noscript><p class="noscript-note">Ative JavaScript para consultar o backend. Nenhuma ação pode ser enviada por esta página sem JavaScript.</p></noscript>
+    </main>
+  </div>
+  <dialog class="release-dialog connected-dialog" id="commandDialog" aria-labelledby="dialogTitle" aria-describedby="dialogScope dialogPolicy">
+    <form id="commandForm">
+      <h2 id="dialogTitle">Confirmar desbloqueio</h2>
+      <p id="dialogScope"></p>
+      <label id="modeField">Tipo de liberação<select id="releaseMode"><option value="release_temporary">Temporária</option><option value="add_exception">Exceção permanente</option></select></label>
+      <label id="minutesField">Duração<select id="releaseMinutes"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label>
+      <p class="context-note" id="dialogPolicy">Novo risco pode bloquear novamente durante uma liberação temporária. Exceções permanentes mantêm os alertas visíveis.</p>
+      <label>Motivo obrigatório (3 a 160 caracteres)<input id="commandReason" type="text" minlength="3" maxlength="160" required autocomplete="off"></label>
+      <p class="connected-dialog-error" id="dialogError" role="alert"></p>
+      <div class="dialog-actions"><button class="button" type="button" id="cancelCommand">Cancelar</button><button class="button button-primary" id="confirmCommand" type="submit">Confirmar e enviar</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

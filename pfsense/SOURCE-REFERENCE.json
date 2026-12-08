@@ -1,0 +1,32 @@
+{
+  "repository": "https://github.com/pfsense/pfsense",
+  "retrievedOn": "2026-12-08",
+  "method": "GitHub connector: branches/master and fetch_file with fixed ref",
+  "requestedReleaseRef": "RELENG_2_9_2",
+  "requestedReleaseRefResult": "404: No commit found for the ref RELENG_2_9_2",
+  "branch": "master",
+  "commit": "9363ac5b8651a1c7a333180425ce7719070f95f9",
+  "commitDate": "2026-03-31T18:27:18Z",
+  "installedCE292EquivalenceVerified": false,
+  "files": [
+    { "path": "src/usr/local/www/guiconfig.inc", "gitBlob": "91d22b3c740d13d4f8cf1a6cc103984cdf8cb34a" },
+    { "path": "src/etc/inc/authgui.inc", "gitBlob": "4b2f98209fd435a20fbe3628d357270acb9858bd" },
+    { "path": "src/etc/inc/auth.inc", "gitBlob": "515f5caa9d16f4615d4116bf194ad4c28a540d3e" },
+    { "path": "src/etc/inc/priv.inc", "gitBlob": "45b5ec1d09687700cd79b202a2e5db9d3df122a7" },
+    { "path": "src/etc/inc/priv.defs.inc", "gitBlob": "5d2d7dc003b89fb02a11658886b949e854e4f9e5" },
+    { "path": "src/usr/local/www/csrf/csrf-magic.php", "gitBlob": "5fd41bfce7a7cee93e7481a3a9cca817c1eb40b2" },
+    { "path": "src/etc/rc.php_ini_setup", "gitBlob": "ae28080b7d6186b9d7733b4e15d776b710e47848" },
+    { "path": "src/usr/local/www/index.php", "gitBlob": "e026ff55c9ac9135d46b17ce618f9efc61aad1d1" }
+  ],
+  "findings": {
+    "getUserEntryShape": "array containing item; remote entry may contain name only",
+    "nativeActor": "Username in authenticated server session; Logged_In is string True",
+    "nativeReadPrivilegeAdded": "page-artex-noc-read, explicitly assigned only",
+    "nativeWritePrivilege": "isAdminUID or page-all, subject to native user-config-readonly",
+    "observedDashboardPrivilege": "page-system-login-logout; not extended by this package",
+    "absentDashboardPrivileges": ["page-dashboard-all", "page-status-dashboard"],
+    "packagePrivilegeDirectory": "/usr/local/pkg/priv/*.inc",
+    "phpFpmPool": "nginx: user root, group wheel (runtime UID must still be verified)",
+    "csrf": "Native csrf_get_tokens and csrf_check(false); API defer=true, rewrite=false, allow-ip=false"
+  }
+}

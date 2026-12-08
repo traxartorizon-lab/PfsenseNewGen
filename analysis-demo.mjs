@@ -17,6 +17,9 @@ if (args.length > 1 || (args.length === 1 && args[0] !== '--openai')) {
 } else {
   try {
     const online = args[0] === '--openai';
+    if (online && readBoundedJson(join(project, 'SECURITY-NODE.json')).networkAnalysisApproved !== true) {
+      throw new Error('node_security_review_pending');
+    }
     const policy = readBoundedJson(join(project, 'config/lab.json'));
     const source = readBoundedJson(join(project, 'config/suricata-lab.json'));
     const engine = new PolicyEngine(policy);

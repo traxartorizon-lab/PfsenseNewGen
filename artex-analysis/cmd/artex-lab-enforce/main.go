@@ -7,7 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/netip"
+
 	"os"
 	"strconv"
 	"time"
@@ -17,14 +17,6 @@ import (
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/ledger"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
 )
-
-const outputLimit = 64 * 1024
-
-// FreeBSD creates tuntap nodes as uucp:dialer before a root LAB claims its
-// newly created node through an exclusive descriptor. Other owners are rejected.
-func initialTapDeviceAllowed(uid uint32, mode os.FileMode) bool {
-	return (uid == 0 || uid == 66) && mode&(os.ModeDevice|os.ModeCharDevice) == os.ModeDevice|os.ModeCharDevice && mode&(os.ModeSymlink|os.ModeSetuid|os.ModeSetgid|os.ModeSticky) == 0 && mode.Perm() == 0600
-}
 
 type proof struct {
 	Status                      string  `json:"status"`
@@ -56,33 +48,6 @@ type proof struct {
 	MainRulesUnchanged          bool    `json:"mainRulesUnchanged"`
 	CleanupCompleted            bool    `json:"cleanupCompleted"`
 	CrossProcessWatchdog        bool    `json:"crossProcessWatchdog"`
-}
-
-type boundedBuffer struct {
-	data     bytes.Buffer
-	overflow bool
-}
-
-func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if len(p) > outputLimit-b.data.Len() {
-		b.overflow = true
-		return 0, errors.New("command_output_limit")
-	}
-	return b.data.Write(p)
-}
-
-func prefixConflict(addresses []string) bool {
-	lab := netip.MustParsePrefix("203.0.113.0/24")
-	for _, value := range addresses {
-		p, err := netip.ParsePrefix(value)
-		if err != nil {
-			return true
-		}
-		if p.Addr().Is4() && (p.Contains(lab.Addr()) || lab.Contains(p.Addr())) {
-			return true
-		}
-	}
-	return false
 }
 
 // The fixture is read only from the checked installation. Keep its reviewed

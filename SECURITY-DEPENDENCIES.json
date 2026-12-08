@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-08",
+  "status": "source_scan_passed_base_findings_pending",
+  "productionApproved": false,
+  "zeroVulnerabilityGuarantee": false,
+  "scope": "Código próprio Go/JavaScript e inventário parcial da VM isolada; sem amostras maliciosas e sem teste de exploração.",
+  "applicationDependencies": {
+    "phpRuntimeProvidedByPfSense": true,
+    "goExternalModules": [],
+    "javascriptPackages": [],
+    "phpComposerPackages": []
+  },
+  "go": {
+    "releaseSource": "https://go.dev/doc/devel/release#go1.27.5",
+    "globalInstallationChanged": false,
+    "archiveSha256": "d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847",
+    "archiveBytes": 79174232,
+    "securityFixPackages": [
+      "encoding/json",
+      "encoding/json/v2",
+      "mime",
+      "mime/multipart",
+      "net/http"
+    ],
+    "previousVersion": "1.27.4",
+    "currentVersion": "1.27.5",
+    "checksumVerified": true
+  },
+  "scanner": {
+    "schemaVersion": 1,
+    "checkedAt": "2026-12-08T20:21:14.1309524Z",
+    "toolchain": "go version go1.27.5 windows/amd64",
+    "scanner": "govulncheck v1.10.0",
+    "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
+    "thirdPartyGoModules": [],
+    "thirdPartyJavaScriptDependencies": [],
+    "targets": [
+      {
+        "reportSha256": "8fc7992c5528d81b1313bcecf5c46ea02e5ecd86bc68d9b1012eb9d84c0610bf",
+        "arch": "amd64",
+        "findingRecords": 0,
+        "passed": true,
+        "os": "freebsd",
+        "exitCode": 0,
+        "databaseUpdatedAt": "2026-12-04T21:12:45Z"
+      },
+      {
+        "reportSha256": "962319f6b1a38c153c6705800af148e3372ad8bea235e4b764d46e9131c7c1a2",
+        "arch": "amd64",
+        "findingRecords": 0,
+        "passed": true,
+        "os": "windows",
+        "exitCode": 0,
+        "databaseUpdatedAt": "2026-12-04T21:12:45Z"
+      }
+    ],
+    "sourceScanPassed": true,
+    "coversPfSenseBase": false,
+    "productionApproved": false,
+    "zeroVulnerabilityGuarantee": false
+  },
+  "tests": {
+    "phpSyntaxFilesPassed": 5,
+    "realNOCToPFVerified": false,
+    "browserRenderingVerified": false,
+    "phpGatewayChecksPassed": 35,
+    "goPassed": 121,
+    "nodePassed": 119,
+    "nativeAuthenticationVerified": false
+  },
+  "rebuiltLab": {
+    "proofPath": "artifacts/security/2026-12-08/pf-rebuild-verification.png",
+    "syntheticObservations": true,
+    "cleanupVerified": true,
+    "syntheticAnalysis": true,
+    "actualPFPacketChecksPassed": true,
+    "openAIRequests": 0,
+    "goSourceFilesMatchedToBuild": 63,
+    "build": {
+      "status": "built",
+      "buildId": "b680cb8227a8491c9f4a9c8c5fb72b59",
+      "relativeDirectory": "artifacts\\native\\b680cb8227a8491c9f4a9c8c5fb72b59",
+      "testsPassed": 121,
+      "testsFailed": 0,
+      "freebsdBytes": 10669443,
+      "freebsdSha256": "cff77e3a5727bf74b08661def5dc9c61714c90bca5a18fcb2478b91ca09c132c",
+      "isoSha256": "70d6a67d2101d8dfbf60e4d999fc0a58368e83aa80255258039a7bb146f4046f",
+      "manifestSha256": "a1d79b12f0bb64286a21106a147d28a98141a9df54c095583ab5dbad024626f0",
+      "vetPassed": true,
+      "guestExecutionVerified": false,
+      "localCheckSha256": "11471cc541c97d8e0d04bb29e50375bf034527c8ffea66a97459f8399ab657a2",
+      "pfEnforceSha256": "19d1ed135eb35df6f0ad2f6fe028c6c3153d2d172c1ebf188c3113ae2bd44233",
+      "localTestsSha256": "477a1de454cbd3a074a27adfa9e6edcd7874e8e1fea2cfe680bc78c6aa71d5b6"
+    },
+    "proofSha256": "5f33f552953f35dc01f4b9c0edff0d4a393bc61523baad62ead8b0c432351c1e"
+  },
+  "installedBase": {
+    "php": "8.5.13",
+    "versionProofSha256": "10b3a07e68d14adc00e47476d33f6194ece318205e047c749c7a278f787c4d8b",
+    "vendorBackportsVerified": false,
+    "inventoryComplete": false,
+    "expat": "2.10.0",
+    "pfSense": "CE 2.9.2",
+    "nginxPackage": "1.30.7_3",
+    "libxml2": "2.15.3",
+    "curl": "8.23.0",
+    "openssl": "3.5.7",
+    "kernelOsreldate": 1600018
+  },
+  "findings": [
+    {
+      "component": "Node.js 24/26",
+      "mitigation": "Node restrito aos testes offline; driver --openai bloqueado por SECURITY-NODE.json.networkAnalysisApproved=false antes de chamadas ao provedor.",
+      "source": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
+      "status": "HIGH anunciado, correção prevista para 2026-12-09 ainda pendente"
+    },
+    {
+      "mitigation": "ssl_early_data ausente no arquivo webConfigurator e em todos os seus includes observados; padrão upstream off. nginx -t -c passou; configuração não alterada.",
+      "component": "nginx 1.30.7_3",
+      "status": "Versão upstream na faixa afetada; correção/backport do fornecedor não comprovado",
+      "configProofSha256": "366bf267f8938108581c195d1a5ddd8174f41eba89b1fac92948f62e241295fe",
+      "upstreamFixed": "1.30.8 / 1.31.10",
+      "cve": "CVE-2026-132779",
+      "source": "https://nginx.org/en/security_advisories.html"
+    },
+    {
+      "component": "OpenSSL 3.5.7",
+      "source": "https://www.openssl-library.org/news/openssl-3.5-notes/index.html",
+      "status": "Versão anterior a correções upstream 3.5.8, 3.5.9 e 3.5.10; aplicabilidade e backports do pfSense pendentes"
+    },
+    {
+      "component": "Expat 2.10.0",
+      "source": "https://github.com/libexpat/libexpat/blob/R_2_11_0/expat/Changes",
+      "potentialCVEs": [
+        "CVE-2026-124317",
+        "CVE-2026-128241",
+        "CVE-2026-134703"
+      ],
+      "status": "Correções upstream 2.11.0; verificar uso das APIs afetadas e backports do pacote pfSense antes de concluir vulnerabilidade efetiva"
+    },
+    {
+      "component": "Kernel, PHP, demais pacotes e configuração",
+      "source": "https://docs.netgate.com/pfsense/en/latest/development/patches/recommended.html",
+      "status": "Inventário/auditoria completos e confirmação de patches recomendados ainda pendentes"
+    }
+  ],
+  "limits": [
+    "O govulncheck detecta símbolos vulneráveis conhecidos nos alvos analisados, não todas as falhas do código.",
+    "A base Go consultada informa atualização em 2026-12-04, anterior às correções Go de 2026-12-08; a toolchain foi atualizada pelo boletim oficial independentemente do resultado do scanner.",
+    "Matching de versão upstream é triagem: backports e uso do recurso afetado precisam ser verificados no pfSense.",
+    "Os componentes do auditor são ferramentas de desenvolvimento, separados das dependências da aplicação.",
+    "Nenhuma biblioteca do pfSense foi substituída por pacote genérico; atualizações devem vir do canal compatível do fornecedor.",
+    "Os arquivos históricos de validação e seus hashes foram preservados."
+  ],
+  "nextActions": [
+    "Confirmar patches/backports de OpenSSL, Expat, nginx e kernel no build alvo via canal oficial pfSense.",
+    "Revisar os patches Node quando publicados, atualizar e repetir os testes antes de habilitar o driver online.",
+    "Integrar o serviço NOC e validar credenciais de peer, persistência real, autorização e CSRF no webConfigurator antes de habilitar controles operacionais."
+  ]
+}

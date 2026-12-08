@@ -10,7 +10,7 @@ $buildId=[Guid]::NewGuid().ToString('N')
 $directory=Join-Path $root ('artifacts\native\'+$buildId)
 $stage=Join-Path $directory 'media'
 New-Item -ItemType Directory -Path $stage | Out-Null
-$env:GOROOT=Join-Path $root '.tools\go1.27.4\go'
+$env:GOROOT=Join-Path $root '.tools\go1.27.5\go'
 $env:GOTOOLCHAIN='local';$env:GOPROXY='off';$env:GOSUMDB='off';$env:GOFLAGS='-mod=readonly';$env:CGO_ENABLED='0'
 $env:GOCACHE=Join-Path $root '.tools\gocache';$env:GOPATH=Join-Path $root '.tools\gopath';$env:GOMODCACHE=Join-Path $root '.tools\gomodcache'
 $env:GOOS='windows';$env:GOARCH='amd64'
@@ -40,6 +40,9 @@ foreach($source in $copies.Keys){Copy-Item -LiteralPath (Join-Path $root $source
 $sources=@(& rg --files (Join-Path $root 'artex-analysis') -g '*.go' -g go.mod -g LICENSE -g NOTICE.md)
 if($LASTEXITCODE -ne 0){throw 'Source inventory failed'}
 foreach($source in $sources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
+$gatewaySources=@(& rg --files (Join-Path $root 'pfsense') -g '*.php' -g '*.inc')
+if($LASTEXITCODE -ne 0){throw 'Gateway source inventory failed'}
+foreach($source in $gatewaySources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
 foreach($source in @('config\lab.json','config\suricata-lab.json','fixtures\eve.synthetic.jsonl','fixtures\suspicions.jsonl','lab\Build-NativeLabMedia.ps1','lab\Attach-NativeLabMedia.ps1','lab\Invoke-NativeLabDemo.ps1','lab\Invoke-LabMenu.ps1')){$target=Join-Path $stage ('source\'+$source);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root $source) -Destination $target}
 $files=@(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {[ordered]@{path=[IO.Path]::GetRelativePath($stage,$_.FullName).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})
 $manifest=[ordered]@{schemaVersion=1;purpose='native_simulation_lab_data_only';bootable=$false;buildId=$buildId;toolchain=(& $go version);files=$files;firewallMutationsImplemented=$false;externalModules=@();defaultNetworkCalls=$false}

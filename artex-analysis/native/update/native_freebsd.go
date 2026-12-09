@@ -315,6 +315,14 @@ func platformInstall(action string, paths InputPaths) error {
 	if os.Getuid() != 0 || os.Geteuid() != 0 {
 		return ErrActivation
 	}
+	if action == "verify" {
+		target, err := nativeTarget()
+		if err != nil {
+			return err
+		}
+		_, err = verifyNativeInputs(paths, target, 0, false)
+		return err
+	}
 	if action != "install" && action != "update" && action != "recover" && action != "rollback" {
 		return ErrActivation
 	}
@@ -349,29 +357,37 @@ func platformInstall(action string, paths InputPaths) error {
 		}
 		return RollbackInstallation(storage)
 	}
-	manifest, _, err := readProtected(paths.Manifest, MaxManifestBytes)
-	if err != nil {
-		return ErrRelease
-	}
-	signature, _, err := readProtected(paths.Signature, 64)
-	if err != nil {
-		return ErrRelease
-	}
-	key, err := ReleasePublicKey()
-	if err != nil {
-		return err
-	}
-	release, err := Verify(manifest, signature, key, target, state.Floor, time.Now().UTC())
-	if err != nil || !release.Metadata().ProductionReady {
-		return ErrRelease
-	}
-	payload, _, err := readProtected(paths.Payload, MaxPayloadBytes+65536)
-	if err != nil {
-		return ErrRelease
-	}
-	bundle, err := release.VerifyPayload(bytes.NewReader(payload))
+	bundle, err := verifyNativeInputs(paths, target, state.Floor, true)
 	if err != nil {
 		return err
 	}
 	return ApplyInstallation(storage, bundle, action)
+}
+
+func verifyNativeInputs(paths InputPaths, target Target, floor uint64, requireApproval bool) (*Bundle, error) {
+	manifest, _, err := readProtected(paths.Manifest, MaxManifestBytes)
+	if err != nil {
+		return nil, ErrRelease
+	}
+	signature, _, err := readProtected(paths.Signature, 64)
+	if err != nil {
+		return nil, ErrRelease
+	}
+	key, err := ReleasePublicKey()
+	if err != nil {
+		return nil, err
+	}
+	release, err := Verify(manifest, signature, key, target, floor, time.Now().UTC())
+	if err != nil || requireApproval && !release.Metadata().ProductionReady {
+		return nil, ErrRelease
+	}
+	payload, _, err := readProtected(paths.Payload, MaxPayloadBytes+65536)
+	if err != nil {
+		return nil, ErrRelease
+	}
+	bundle, err := release.VerifyPayload(bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	return bundle, nil
 }

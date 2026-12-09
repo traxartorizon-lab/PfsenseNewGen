@@ -1,7 +1,7 @@
 # One elevation for the fixed, owned-VM validation. No arbitrary guest input.
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks')][string]$TestAction='RunNativePFChecks',
+ [ValidateSet('RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks')][string]$TestAction='RunNativePFChecks',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256
 )
@@ -18,7 +18,7 @@ try{
  & (Join-Path $PSScriptRoot 'Invoke-NativeLabDemo.ps1') -RunId $testId -Action $TestAction -ExpectedFrameSha256 $ExpectedFrameSha256
  $test=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$testId+'.json')) -Raw|ConvertFrom-Json
  if($test.status -ne 'submitted'){throw 'Test submission failed; inspect the changed frame'}
- $waitSeconds=if($TestAction -eq 'RunInstallerChecks'){10}else{55}
+ $waitSeconds=if($TestAction -in @('RunInstallerChecks','RunReleaseTrustChecks')){10}else{55}
  Start-Sleep -Seconds $waitSeconds
  $captureId=[Guid]::NewGuid().ToString('N')
  & (Join-Path $PSScriptRoot 'Invoke-LabMenu.ps1') -RunId $captureId -Action Snapshot

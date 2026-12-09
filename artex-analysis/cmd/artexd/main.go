@@ -14,13 +14,14 @@ func main() {
 	serve := flag.Bool("serve", false, "run the explicitly enabled local defensive collector")
 	install := flag.Bool("install", false, "install an approved signed integration release")
 	upgrade := flag.Bool("update", false, "update the integration without changing firmware")
+	verify := flag.Bool("verify-release", false, "verify signed local artifacts without installation")
 	recover := flag.Bool("recover", false, "recover an interrupted local integration transaction")
 	rollback := flag.Bool("rollback", false, "restore the previous local integration version")
 	manifest := flag.String("manifest", "", "local signed manifest")
 	signature := flag.String("signature", "", "local detached signature")
 	payload := flag.String("payload", "", "local bounded release archive")
 	flag.Parse()
-	actions := []bool{*check, *serve, *install, *upgrade, *recover, *rollback}
+	actions := []bool{*check, *serve, *install, *upgrade, *verify, *recover, *rollback}
 	count := 0
 	for _, selected := range actions {
 		if selected {
@@ -28,8 +29,9 @@ func main() {
 		}
 	}
 	paths := update.InputPaths{Manifest: *manifest, Signature: *signature, Payload: *payload}
-	if flag.NArg() != 0 || count != 1 || ((!*install && !*upgrade) && paths != (update.InputPaths{})) ||
-		((*install || *upgrade) && (*manifest == "" || *signature == "" || *payload == "")) {
+	needsInputs := *install || *upgrade || *verify
+	if flag.NArg() != 0 || count != 1 || (!needsInputs && paths != (update.InputPaths{})) ||
+		(needsInputs && (*manifest == "" || *signature == "" || *payload == "")) {
 		fmt.Fprintln(os.Stderr, "use_exactly_one_action_with_its_arguments")
 		os.Exit(64)
 	}
@@ -47,9 +49,16 @@ func main() {
 		if *rollback {
 			action = "rollback"
 		}
+		if *verify {
+			action = "verify"
+		}
 		err = update.RunNative(action, paths)
 		if err == nil {
-			fmt.Println("integration_files_verified; runtime_not_started; native_firmware_unchanged")
+			if *verify {
+				fmt.Println("signed_release_integrity_verified; production_approval_required_for_install; no_files_changed")
+			} else {
+				fmt.Println("integration_files_verified; runtime_not_started; native_firmware_unchanged")
+			}
 		}
 	}
 	if err != nil {

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$SignedLabRecord='')
 $ErrorActionPreference='Stop'
 $environmentNames=@('GOROOT','GOTOOLCHAIN','GOPROXY','GOSUMDB','GOFLAGS','CGO_ENABLED','GOCACHE','GOPATH','GOMODCACHE','GOOS','GOARCH')
 $previousEnvironment=@{}
@@ -57,6 +57,24 @@ $installerSources=@(& rg --files (Join-Path $root 'install') -g '*.sh' -g '*.pub
 if($LASTEXITCODE -ne 0){throw 'Installer source inventory failed'}
 foreach($source in $installerSources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
 foreach($name in @('connected.html','connected.js','connected.css','dashboard.css')){$target=Join-Path $stage ('source\dashboard\'+$name);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root ('dashboard\'+$name)) -Destination $target}
+if($SignedLabRecord){
+ $recordPath=[IO.Path]::GetFullPath($SignedLabRecord)
+ $allowedRoot=[IO.Path]::GetFullPath((Join-Path $root 'artifacts\releases'))+[IO.Path]::DirectorySeparatorChar
+ $parent=Split-Path $recordPath
+ if(-not $recordPath.StartsWith($allowedRoot,[StringComparison]::OrdinalIgnoreCase) -or (Split-Path $recordPath -Leaf) -ne 'result.json' -or (Split-Path $parent -Leaf) -notmatch '^[a-f0-9]{32}$'){throw 'Expected owned laboratory release record'}
+ $release=Get-Content -LiteralPath $recordPath -Raw|ConvertFrom-Json
+ $releaseDirectory=[IO.Path]::GetFullPath((Join-Path $root $release.relativeDirectory))
+ if($release.status -ne 'signed_lab_only' -or $release.productionReady -ne $false -or $releaseDirectory -ne (Join-Path $parent 'signed') -or $release.sourceCommit -notmatch '^[a-f0-9]{64}$' -or $release.files.Count -ne 4){throw 'Expected unapproved signed laboratory release'}
+ foreach($name in @('manifest.json','manifest.sig','payload.tar','artexd-freebsd-amd64')){
+  $entry=@($release.files|Where-Object name -eq $name)
+  $path=Join-Path $releaseDirectory $name
+  if($entry.Count -ne 1 -or $entry[0].sha256 -notmatch '^[a-f0-9]{64}$' -or (Get-Item -LiteralPath $path).Length -ne $entry[0].bytes -or (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() -ne $entry[0].sha256){throw 'Laboratory release artifact changed'}
+  if($name -ne 'artexd-freebsd-amd64'){
+   $destination=Join-Path $stage ('labrelease\'+$name);New-Item -ItemType Directory -Path (Split-Path $destination) -Force|Out-Null
+   Copy-Item -LiteralPath $path -Destination $destination
+  }
+ }
+}
 foreach($source in @('config\lab.json','config\suricata-lab.json','fixtures\eve.synthetic.jsonl','fixtures\suspicions.jsonl','lab\Build-NativeLabMedia.ps1','lab\Attach-NativeLabMedia.ps1','lab\Invoke-NativeLabDemo.ps1','lab\Invoke-LabMenu.ps1')){$target=Join-Path $stage ('source\'+$source);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root $source) -Destination $target}
 if((InputSnapshot) -cne $inputSnapshot){throw 'Sources changed during build; do not attach or publish mixed media'}
 $files=@(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {[ordered]@{path=[IO.Path]::GetRelativePath($stage,$_.FullName).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-09T14:37:17.0128044Z",
+  "status": "passed",
+  "packageVersion": "0.1.0",
+  "packageSequence": 1,
+  "packageSourceCommit": "f1d1cc0cf70550bce67693aaceec7671fcf78cab605ed6a1f07169aba693cfb2",
+  "packageProductionReady": false,
+  "verifierSourceBuildId": "c8fcc3df12f9450ea3521dd2c7987e6a",
+  "verifierBinarySha256": "7d74fa49c6daa4ba048dbae99334906d24fed20a268bdeffc2e3e3ec9ed53d25",
+  "testMediaSha256": "4d2e14e7682cb7b05aa4b08093bf1c434c8da35ea773799806863ad967f1c88f",
+  "testManifestSha256": "5073cb2412b9caf89d588e8c4d778c59b3ce9ae15f60f22bf4872c16bc816197",
+  "nativeOpenSSLSignatureVerified": true,
+  "nativeGoManifestAndUSTARVerified": true,
+  "tamperedManifestRefused": true,
+  "tamperedPayloadRefused": true,
+  "firewallConfigurationUnchanged": true,
+  "activationRequested": false,
+  "localRebuildSameHash": true,
+  "crossHostReproducibilityTested": false,
+  "privateKeyCopied": false,
+  "publicAssetsUploaded": false,
+  "productionApproved": false,
+  "files": [
+    {
+      "name": "artexd-freebsd-amd64",
+      "sha256": "658b0d50de61b2419a8b360e001d40a6d98508c49340cc94001081cedb92311d",
+      "bytes": 8024274
+    },
+    {
+      "name": "manifest.json",
+      "sha256": "e780723441c631acab8e574bf2d376f898b845be23186074afdfbfc841ebf007",
+      "bytes": 2079
+    },
+    {
+      "name": "manifest.sig",
+      "sha256": "3fa6b4b8a8068b8127e1882df7340572a680091894971c6cfea2306f760f5e64",
+      "bytes": 64
+    },
+    {
+      "name": "payload.tar",
+      "sha256": "59bc1fd232dafff164c06029b1edfb6e954a7535c52af9271e03193ff948a88b",
+      "bytes": 8179712
+    }
+  ],
+  "proof": "artifacts/noc/signed-release-proof.png",
+  "proofSha256": "e4b34f44f389a4767a1dd0b9416d98484d7745a1debd50f21580105be56c6673"
+}

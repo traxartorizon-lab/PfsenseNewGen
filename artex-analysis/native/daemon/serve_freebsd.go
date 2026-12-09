@@ -22,10 +22,10 @@ import (
 )
 
 // Experimental local loop. Normal installation remains gated by an approved
-// signed release and the still-pending independent startup/guardian lifecycle.
-func serve(cfg Config) error {
+// signed release; the supervisor supplies independent failure recovery.
+func serve(cfg Config, progress *childProgress) error {
 	self, err := os.Executable()
-	if err != nil || self != "/usr/local/sbin/artexd" || !trusted(self) || !cfg.Enabled {
+	if err != nil || self != "/usr/local/sbin/artexd" || !trusted(self) {
 		return ErrRuntime
 	}
 	engine, err := policy.New(cfg.Policy)
@@ -89,7 +89,7 @@ func serve(cfg Config) error {
 	}
 	queue := behavior.NewQueue()
 	working := make(chan error, 1)
-	go func() { working <- runEffects(ctx, controller, detector, queue, revision) }()
+	go func() { working <- runEffects(ctx, controller, detector, queue, revision, progress) }()
 	overloadUntil := time.Time{}
 	checkSource := func() {
 		queue.SetEnabled(false, time.Now())
@@ -101,7 +101,7 @@ func serve(cfg Config) error {
 			encoded, _ := json.Marshal(current)
 			configurationCurrent = sha256.Sum256(encoded) == fingerprint
 		}
-		producerOK = configurationCurrent && behavior.NativeProducerSecure()
+		producerOK = cfg.Enabled && configurationCurrent && behavior.NativeProducerSecure()
 		if !producerOK {
 			window = behavior.NewWindow()
 			return
@@ -126,6 +126,10 @@ func serve(cfg Config) error {
 			return errors.Join(ErrRuntime, e, <-serving)
 		case <-sourceCheck.C:
 			checkSource()
+			if !configurationCurrent {
+				cancel()
+				return errors.Join(ErrRuntime, <-serving, <-working)
+			}
 		case <-learning.C:
 			if producerOK && tail != nil {
 				for _, sample := range window.Baselines(time.Now()) {
@@ -133,6 +137,7 @@ func serve(cfg Config) error {
 				}
 			}
 		case <-ticker.C:
+			progress.beat('i')
 			if !producerOK || tail == nil {
 				continue
 			}
@@ -177,8 +182,7 @@ func serve(cfg Config) error {
 
 // Effects are serialized separately from ingestion. Reconciliation takes
 // priority over another candidate, including when the source is unavailable.
-// This worker is not the still-pending independent crash guardian.
-func runEffects(ctx context.Context, controller *noc.Controller, detector *behavior.Detector, queue *behavior.Queue, revision uint64) error {
+func runEffects(ctx context.Context, controller *noc.Controller, detector *behavior.Detector, queue *behavior.Queue, revision uint64, progress *childProgress) error {
 	quantum := time.NewTicker(250 * time.Millisecond)
 	defer quantum.Stop()
 	lastReconcile := time.Now()
@@ -187,6 +191,7 @@ func runEffects(ctx context.Context, controller *noc.Controller, detector *behav
 		case <-ctx.Done():
 			return nil
 		case <-quantum.C:
+			progress.beat('e')
 			if time.Since(lastReconcile) >= 2*time.Second {
 				_ = controller.Tick(time.Now().UTC())
 				lastReconcile = time.Now()

@@ -19,7 +19,9 @@ import (
 
 // Exercises the same native persistent aliases/rules used by defense mode, but
 // only with synthetic documentation addresses on the owned TAP test network.
-func runNativeNOC() (err error) {
+func runNativeNOC() error    { return runNativeNOCMode(false) }
+func runNativeExpiry() error { return runNativeNOCMode(true) }
+func runNativeNOCMode(expiry bool) (err error) {
 	self, e := os.Executable()
 	if e != nil || self != helperPath || os.Getuid() != 0 || os.Geteuid() != 0 {
 		return errors.New("fixed_root_lab_installation_required")
@@ -74,6 +76,9 @@ func runNativeNOC() (err error) {
 	}
 	if e = s.observe(time.Hour); e != nil {
 		return e
+	}
+	if expiry {
+		return s.expirySelftest(ctx)
 	}
 	if e = s.start(ctx); e != nil {
 		return e

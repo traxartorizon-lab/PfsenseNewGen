@@ -3,11 +3,11 @@
   "scope": "Simulador, normalização de EVE e host de validação do laboratório. Node.js não foi escolhido como runtime do futuro pacote pfSense.",
   "thirdPartyDependencies": [],
   "supportedDevelopmentBaselines": [
-    "Node.js 24.23.0 LTS ou correção posterior da linha 24",
-    "Node.js 26.14.0 LTS ou correção posterior da linha 26"
+    "Node.js 24.24.0 LTS ou correção posterior da linha 24",
+    "Node.js 26.15.0 LTS ou correção posterior da linha 26"
   ],
   "bundledOfflineTestRunner": "24.22.3",
-  "bundledRunnerNotes": "Contém correções publicadas em 11/11/2026. Usado apenas em simulação local com dados sintéticos e sem listeners, chamadas de API, shell, downloads ou aplicação de regras. O driver local executa exclusivamente o binário analítico próprio, com argumentos fixos e sem shell. Não é a versão mais recente, não satisfaz engines e não está aprovado para produção. Antes de usar --openai no driver, atualizar o runtime e revisar o boletim pendente.",
+  "bundledRunnerNotes": "Runner histórico 24.22.3, utilizado somente em simulações offline com dados sintéticos; substituído por .tools/node-v24.24.0/node.exe. Não satisfaz engines e não deve ser usado em rede.",
   "upcomingAdvisory": {
     "announced": "2026-12-02",
     "plannedRelease": "2026-12-09",
@@ -17,24 +17,24 @@
       24,
       26
     ],
-    "statusAtReview": "Boletim oficial consultado em 09/12/2026: ainda anuncia correções para hoje ou logo após, severidade HIGH; sem versões corrigidas identificadas no boletim. Aprovação de uso em rede continua suspensa.",
-    "action": "Revisar o boletim e os patches quando publicados antes de habilitar qualquer serviço ou implantação dependente de Node.js.",
+    "statusAtReview": "Correções publicadas em 09/12/2026 nas versões 24.24.0, 26.15.0 e 22.24.0; severidade máxima HIGH. Ambiente local atualizado para 24.24.0, com checksum e Authenticode conferidos.",
+    "action": "Manter a versão corrigida e acompanhar novos boletins. A habilitação de análise em rede continua dependente da validação da integração.",
     "source": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases"
   },
   "productionApproved": false,
   "sources": [
-    "https://nodejs.org/en/blog/release/v24.23.0",
-    "https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/",
+    "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
+    "https://nodejs.org/dist/v24.24.0/SHASUMS256.txt",
     "https://nodejs.org/en/about/previous-releases"
   ],
   "currentOfflineTestRunner": {
     "authenticodeStatus": "Valid",
-    "sha256": "1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25",
+    "sha256": "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
     "officialChecksumVerified": true,
-    "pendingHighAdvisory": true,
-    "version": "24.23.0",
+    "pendingHighAdvisory": false,
+    "version": "24.24.0",
     "testsPassed": 122,
-    "relativeExecutable": ".tools/node-v24.23.0/node.exe"
+    "relativeExecutable": ".tools/node-v24.24.0/node.exe"
   },
   "networkAnalysisApproved": false
 }

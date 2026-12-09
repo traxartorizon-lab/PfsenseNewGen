@@ -62,7 +62,7 @@ func (b *output) Write(p []byte) (int, error) {
 	return b.data.Write(p)
 }
 func nativeCall(operation string) error {
-	if operation != "sync" && operation != "verify" {
+	if operation != "sync" && operation != "verify" && operation != "expire" {
 		return ErrScope
 	}
 	if !trustedExecutable("/usr/local/bin/php") || !trustedExecutable("/usr/local/pkg/artex_pf.php") {

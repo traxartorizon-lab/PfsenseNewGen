@@ -21,6 +21,19 @@ type Backend struct {
 
 func New() (*Backend, error) { return platformBackend() }
 
+// ExpireOnly requires the caller to hold the exclusive runtime store lock.
+// The native adapter intersects desired addresses with already applied effects;
+// it cannot introduce a new block or kill unrelated connection states.
+func (b *Backend) ExpireOnly() error {
+	if b == nil || b.read == nil || b.call == nil {
+		return ErrBackend
+	}
+	if _, err := b.read(); err != nil {
+		return ErrBackend
+	}
+	return b.call("expire")
+}
+
 // One native table represents an action/IP across the firewall. Never confirm
 // a scoped release while another interface record keeps that same IP blocked.
 func globalGraphSafe(blocks []noc.Block) bool {

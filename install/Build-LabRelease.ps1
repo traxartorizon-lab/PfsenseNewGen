@@ -46,7 +46,7 @@ try {
   & $go build -trimpath -buildvcs=false -ldflags=-buildid= -o (Join-Path $work 'artex-release.exe') ./cmd/artex-release
   if($LASTEXITCODE -ne 0){throw 'Offline signer build failed'}
  } finally {Pop-Location}
- foreach($name in @('artex_pf.php','artex_config.php','artex_noc.inc','artex_noc.priv.inc','artex_noc.php','artex_noc_api.php')){
+ foreach($name in @('artex_pf.php','artex_config.php','artex_noc.inc','artex_noc.priv.inc','artex_noc.php','artex_noc_api.php','artex.sh')){
   $target=Join-Path $input ('pfsense\'+$name);New-Item -ItemType Directory -Path (Split-Path $target) -Force|Out-Null
   Copy-Item -LiteralPath (Join-Path $source ('pfsense\'+$name)) -Destination $target
  }

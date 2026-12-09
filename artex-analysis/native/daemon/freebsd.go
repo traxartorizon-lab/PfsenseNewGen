@@ -17,6 +17,9 @@ import (
 )
 
 func trusted(path string) bool {
+	return trustedResource(path, false)
+}
+func trustedResource(path string, directory bool) bool {
 	current := "/"
 	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
 	for i, part := range parts {
@@ -30,7 +33,7 @@ func trusted(path string) bool {
 			return false
 		}
 		if i == len(parts)-1 {
-			return info.Mode().IsRegular() && stat.Nlink == 1
+			return directory && info.IsDir() || !directory && info.Mode().IsRegular() && stat.Nlink == 1
 		}
 		if !info.IsDir() {
 			return false
@@ -71,6 +74,11 @@ func configuration() (Config, error) {
 	return ParseConfig(output.data.Bytes())
 }
 func platformRun(check bool) error {
+	progress, err := supervisedChild()
+	if err != nil {
+		return err
+	}
+	defer progress.close()
 	cfg, err := configuration()
 	if err != nil {
 		return err
@@ -78,5 +86,5 @@ func platformRun(check bool) error {
 	if check {
 		return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "configuration_verified", "mode": cfg.Mode, "enabled": cfg.Enabled, "profile": cfg.Profile, "analyzer": "artex_statistical", "externalAI": false, "firewallModified": false, "trustedLogProducer": behavior.NativeProducerSecure()})
 	}
-	return serve(cfg)
+	return serve(cfg, progress)
 }

@@ -5,7 +5,7 @@
 - Aplicação sem módulos Go externos, pacotes npm ou Composer. PHP e bibliotecas nativas pertencem à base pfSense.
 - Go atualizado para **1.27.5**, com checksum oficial, incorporando correções de JSON/MIME/HTTP. Passaram 151 testes, vet e o ensaio de pacotes no PF isolado. [Release oficial](https://go.dev/doc/devel/release#go1.27.5).
 - `govulncheck v1.10.0`: saída zero, nenhum registro de símbolo vulnerável em FreeBSD/amd64 e Windows/amd64. A base informou atualização em **04/12**, anterior ao boletim Go de 08/12; o compilador foi atualizado independentemente do scanner. Repetir: `./lab/Test-DependencySecurity.ps1`, com as ferramentas locais verificadas. O script não instala ferramentas e consulta `vuln.go.dev`.
-- Node local 24.23.0: checksum e Authenticode válidos; 122 testes aprovados. O boletim oficial consultado em 09/12 ainda anuncia correções **HIGH** para hoje ou logo após, sem identificar versões corrigidas. O driver Node `--openai` fica bloqueado até revisão aprovada em `SECURITY-NODE.json`. Node não executa no firewall. [Boletim oficial](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+- Node local atualizado para **24.24.0** após as correções **HIGH** publicadas em 09/12; checksum oficial e Authenticode válidos, 122 testes aprovados. A faixa aceita também exige 26.15.0 na linha 26. O driver Node `--openai` continua bloqueado até validação da integração em `SECURITY-NODE.json`. Node não executa no firewall. [Boletim oficial](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
 
 | Base observada | Pendência |
 |---|---|

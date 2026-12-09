@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -35,7 +35,7 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   if ($Action -eq 'RunGatewayChecks') {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); if mount_cd9660 -o ro /dev/cd0 "$m"; then trap "umount \"$m\" && rmdir \"$m\"" EXIT; else rmdir "$m"; exit 70; fi; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; for f in artex_noc.php artex_noc_api.php artex_noc.inc artex_noc.priv.inc tests/gateway_test.php; do /usr/local/bin/php -l "$m/source/pfsense/$f"; done; /usr/local/bin/php "$m/source/pfsense/tests/gateway_test.php"; umount "$m"; rmdir "$m"; trap - EXIT'
   }
-  if ($Action -in @('RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunCollectorSourceChecks','RunCollectorAuthChecks')) {
+  if ($Action -in @('RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks')) {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; [ "$(sha256 -q "$m/pfenforce")" = "'+$build.pfEnforceSha256+'" ] || exit 72; d=/usr/local/share/pfsense-ligth-lab; [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -f %u "$d")" = 0 ] && [ "$(stat -f %Lp "$d")" = 755 ] || exit 73; for f in pfenforce policy.json eveconf.json eve.jsonl; do [ ! -L "$d/$f" ] || exit 74; install -m 0444 -o root -g wheel "$m/$f" "$d/$f"; done; chmod 0555 "$d/pfenforce"; printf "NOC_PF_LAB_RESULT\n"; env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest; umount "$m"; rmdir "$m"; trap - EXIT'
   }
   if ($Action -eq 'RunNativePFChecks') {
@@ -47,8 +47,11 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   if($Action -eq 'RunCollectorAuthChecks'){
    $body=$body.Replace('env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest;', '/usr/local/bin/php "$m/source/pfsense/install-lab.php"; /bin/sh "$m/source/pfsense/tests/check-collector-source.sh"; /bin/sh "$m/source/pfsense/tests/run-native-lab.sh"; printf "COLLECTOR_AND_AUTH_PASSED\n";')
   }
-  if ($Action -in @('RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks')) {
-   $testScript=if($Action -eq 'RunInstallerChecks'){'run-installer-checks.sh'}elseif($Action -eq 'RunReleaseTrustChecks'){'check-release-trust.sh'}else{'run-validation-suite.sh'}
+  if($Action -eq 'RunIndependentExpiryChecks'){
+   $body=$body.Replace('env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest;', '/bin/sh "$m/source/pfsense/tests/check-independent-expiry.sh";')
+  }
+  if ($Action -in @('RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks')) {
+   $testScript=if($Action -eq 'RunInstallerChecks'){'run-installer-checks.sh'}elseif($Action -eq 'RunReleaseTrustChecks'){'check-release-trust.sh'}elseif($Action -eq 'RunSupervisorChecks'){'check-supervisor.sh'}else{'run-validation-suite.sh'}
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; /bin/sh "$m/source/pfsense/tests/'+$testScript+'"'
   }
   if ($Action -eq 'RunNativeAuthChecks') {

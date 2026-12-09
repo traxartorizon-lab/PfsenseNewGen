@@ -110,7 +110,7 @@ function artex_pf_scope(string $ip, string $action, array $config): void {
     }
     if (($action === 'quarantine_host') !== $lan) { throw new RuntimeException('address_role_changed'); }
 }
-function artex_pf_wanted(array $config): array {
+function artex_pf_wanted(array $config, bool $removeOnly = false): array {
     $GLOBALS['artex_pf_invalidation'] = [];
     $wanted = array_fill_keys(array_values(ARTEX_PF_ALIASES), ARTEX_PF_SENTINELS);
     if (!file_exists(ARTEX_PF_STATE)) { return $wanted; }
@@ -125,7 +125,8 @@ function artex_pf_wanted(array $config): array {
         $expires = preg_replace('/(\.\d{6})\d+(?=Z|[+-])/', '$1', $block['expiresAt'] ?? '');
         if (!is_string($expires) || strlen($expires) > 35 || (float)(new DateTimeImmutable($expires))->format('U.u') <= microtime(true)) { continue; }
         $ip = artex_pf_address($block['ip']);
-        artex_pf_scope($ip, $action, $config);
+        try { artex_pf_scope($ip, $action, $config); }
+        catch (RuntimeException $error) { if ($removeOnly) { continue; } throw $error; }
         $wanted[ARTEX_PF_ALIASES[$action]][] = $ip;
         if (($block['confirmed'] ?? false) !== true) { $GLOBALS['artex_pf_invalidation'][$ip] = true; }
     }
@@ -170,15 +171,21 @@ function artex_pf_kernel_rules(): void {
         if (!isset($found[4],$found[6])) { throw new RuntimeException('managed_kernel_rule_missing'); }
     }
 }
+function artex_pf_table_contents(string $alias): array {
+    if (!in_array($alias,array_values(ARTEX_PF_ALIASES),true)) { throw new RuntimeException('table_namespace_refused'); }
+    $actual=[];
+    foreach (preg_split('/\s+/',trim(artex_pf_command(['-t',$alias,'-T','show']))) as $address) {
+        if ($address!=='') { $actual[]=artex_pf_address($address); }
+        if (count($actual)>130) { throw new RuntimeException('managed_table_capacity'); }
+    }
+    $actual=array_values(array_unique($actual)); sort($actual,SORT_STRING);
+    return $actual;
+}
 function artex_pf_tables(array $wanted, bool $replace): void {
     artex_pf_kernel_rules();
     foreach ($wanted as $alias => $addresses) {
         if ($replace) { artex_pf_command(['-t',$alias,'-T','replace','-f','-'], implode("\n",$addresses)."\n"); }
-        $actual = [];
-        foreach (preg_split('/\s+/',trim(artex_pf_command(['-t',$alias,'-T','show']))) as $address) {
-            if ($address !== '') { $actual[] = artex_pf_address($address); }
-        }
-        sort($actual,SORT_STRING);
+        $actual=artex_pf_table_contents($alias);
         if ($actual !== $addresses) { throw new RuntimeException('kernel_table_mismatch'); }
     }
     if ($replace) {
@@ -195,7 +202,7 @@ try {
     $input = file_get_contents('php://stdin', false, null, 0, 4097);
     if ($input === false || strlen($input) > 4096) { throw new RuntimeException('request_limit'); }
     $request = json_decode($input,true,8,JSON_THROW_ON_ERROR);
-    if (!is_array($request) || array_keys($request) !== ['operation'] || !in_array($request['operation'], ['install','sync','verify'], true)) { throw new RuntimeException('operation_refused'); }
+    if (!is_array($request) || array_keys($request) !== ['operation'] || !in_array($request['operation'], ['install','sync','verify','expire'], true)) { throw new RuntimeException('operation_refused'); }
     $operation = $request['operation'];
     $lock = lock('config', $operation === 'verify' ? LOCK_SH : LOCK_EX);
     if (!isset($lock)) { throw new RuntimeException('native_config_lock_failed'); }
@@ -214,7 +221,7 @@ try {
             if (!is_array($config[$container][$items])) { throw new RuntimeException('native_config_invalid'); }
         }
         $indexes = artex_pf_alias_indexes($config);
-        $wanted = artex_pf_wanted($config);
+        $wanted = artex_pf_wanted($config,$operation==='expire');
         if ($operation === 'install') {
             $backup='/usr/local/share/pfsense-ligth-lab/native-filter-original.xml';
             if (!file_exists($backup) && !is_link($backup)) {
@@ -249,6 +256,17 @@ try {
                     if (($actual[$key] ?? null) !== $value) { throw new RuntimeException('managed_rule_config_changed'); }
                 }
             }
+        }
+        if ($operation==='expire') {
+            // Recovery only removes effects. A desired add that was never
+            // confirmed in the kernel cannot be installed by this operation.
+            // Only reserved, non-routable sentinels may be restored.
+            artex_pf_kernel_rules();
+            foreach ($wanted as $alias=>$addresses) {
+                $wanted[$alias]=array_values(array_unique(array_merge(ARTEX_PF_SENTINELS,array_intersect($addresses,artex_pf_table_contents($alias)))));
+                sort($wanted[$alias],SORT_STRING);
+            }
+            unset($GLOBALS['artex_pf_invalidation']);
         }
         $changed=$operation==='install';
         foreach ($wanted as $alias=>$addresses) {

@@ -30,6 +30,7 @@ var destinations = map[string]string{
 	"artexd":                     "/usr/local/sbin/artexd",
 	"pfsense/artex_pf.php":       "/usr/local/pkg/artex_pf.php",
 	"pfsense/artex_config.php":   "/usr/local/pkg/artex_config.php",
+	"pfsense/artex.sh":           "/usr/local/etc/rc.d/artex.sh",
 	"pfsense/artex_noc.inc":      "/usr/local/pkg/artex_noc.inc",
 	"pfsense/artex_noc.priv.inc": "/usr/local/pkg/priv/artex_noc.priv.inc",
 	"pfsense/artex_noc.php":      "/usr/local/www/artex_noc.php",
@@ -331,6 +332,11 @@ func platformInstall(action string, paths InputPaths) error {
 		return err
 	}
 	defer installer.Close()
+	supervisor, err := lockNative(runtimeDirectory + "/.supervisor.lock")
+	if err != nil {
+		return err
+	}
+	defer supervisor.Close()
 	runtime, err := lockNative(runtimeDirectory + "/.noc.lock")
 	if err != nil {
 		return err

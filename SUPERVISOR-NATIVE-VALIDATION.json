@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-12-09T20:00:14.0933270Z",
+  "sourceBuildId": "7181e28d96414085a73c993851b2cd7b",
+  "testMediaSha256": "a2f80f1460d166ad7627629194c97040baf37ab230fc8a4c8bd6b35fecaec54f",
+  "testManifestSha256": "f6168604722f819f8ca0a75b77c96450db7f50499d279deb50bf15c72fbae3b3",
+  "hostGoTestsPassed": 155,
+  "nativeSupervisorChecks": 4,
+  "hungGroupTerminated": true,
+  "descendantTerminatedAfterLeaderExit": true,
+  "parentDeathTerminatesWorkerAndDescendant": true,
+  "exclusiveSupervisorLockVerified": true,
+  "nativeRcPrefixVerified": true,
+  "configurationUnchanged": true,
+  "productionServiceActivated": false,
+  "productionProcessCrashWithFirewallTested": false,
+  "proof": "artifacts/noc/supervisor-process-proof.png",
+  "proofSha256": "0851163e850b53cb609fdc241359366d6bf52ba6f1642d07d496bff40b315988",
+  "productionApproved": false
+}

@@ -3,7 +3,7 @@
 param([switch]$Apply,[ValidateSet('light','high')][string]$Profile='light')
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-if(-not $Apply){[ordered]@{status='plan';vm='PfsenseLigth-Lab';profile=$Profile;requires='sealed template and graceful shutdown';format='raw disk gzip, reconstructed from a new fixed VHD';physicalDiskAccess=$false}|ConvertTo-Json -Compress;return}
+if(-not $Apply){[ordered]@{status='plan';vm='PfsenseLigth-Lab';profile=$Profile;requires='fresh filesystem provenance, sealed template and graceful shutdown';format='raw disk gzip, reconstructed from a new fixed VHD';reusedLabFilesystemAllowed=$false;physicalDiskAccess=$false}|ConvertTo-Json -Compress;return}
 $result=$null
 $captureId=[Guid]::NewGuid().ToString('N')
 $dir=[IO.Path]::GetFullPath((Join-Path $root ('artifacts\offline\capture-'+$captureId)))
@@ -15,6 +15,9 @@ $disks=@(Get-VMHardDiskDrive -VM $vm)
 if($vm.State.ToString() -ne 'Off' -or $disks.Count -ne 1 -or $disks[0].Path -ne $expected -or $vm.ConfigurationLocation -ne (Join-Path $root 'lab\vm\PfsenseLigth-Lab')){throw 'Owned VM must be gracefully shut down with exactly its reviewed disk'}
 $seal=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\sealed-template.json') -Raw|ConvertFrom-Json
 if($seal.vmId -ne $vm.Id.ToString() -or $seal.identitiesPending -ne $true -or $seal.servicesStopped -ne $true -or $seal.profile -ne $Profile){throw 'A verified sealed template for this profile is required'}
+if($seal.freshFilesystemVerified -ne $true -or $seal.sourceFreeBlocksCopied -ne $false -or $seal.factoryTreeSha256 -notmatch '^[a-f0-9]{64}$'){
+ throw 'Raw capture of a reused laboratory filesystem is prohibited: deleting secrets does not remove their bytes from free blocks. Build and verify a fresh filesystem first.'
+}
 $vhd=Get-VHD -Path $expected -ErrorAction Stop
 if($vhd.VhdFormat.ToString() -ne 'VHDX' -or $vhd.Size -ne 32GB -or $vhd.Attached -or $vhd.ParentPath){throw 'Unexpected source disk geometry, attachment or parent chain'}
 New-Item -ItemType Directory -Path $dir|Out-Null

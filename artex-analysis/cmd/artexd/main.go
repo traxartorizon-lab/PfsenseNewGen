@@ -12,16 +12,18 @@ import (
 func main() {
 	check := flag.Bool("check", false, "validate native configuration without applying containment")
 	serve := flag.Bool("serve", false, "run the explicitly enabled local defensive collector")
+	supervise := flag.Bool("supervise", false, "supervise the fixed local defensive worker and expiry recovery")
 	install := flag.Bool("install", false, "install an approved signed integration release")
 	upgrade := flag.Bool("update", false, "update the integration without changing firmware")
 	verify := flag.Bool("verify-release", false, "verify signed local artifacts without installation")
+	expire := flag.Bool("expire-once", false, "remove expired owned effects without running analysis")
 	recover := flag.Bool("recover", false, "recover an interrupted local integration transaction")
 	rollback := flag.Bool("rollback", false, "restore the previous local integration version")
 	manifest := flag.String("manifest", "", "local signed manifest")
 	signature := flag.String("signature", "", "local detached signature")
 	payload := flag.String("payload", "", "local bounded release archive")
 	flag.Parse()
-	actions := []bool{*check, *serve, *install, *upgrade, *verify, *recover, *rollback}
+	actions := []bool{*check, *serve, *supervise, *install, *upgrade, *verify, *expire, *recover, *rollback}
 	count := 0
 	for _, selected := range actions {
 		if selected {
@@ -36,7 +38,14 @@ func main() {
 		os.Exit(64)
 	}
 	var err error
-	if *check || *serve {
+	if *supervise {
+		err = daemon.Supervise()
+	} else if *expire {
+		err = daemon.ExpireOnce()
+		if err == nil {
+			fmt.Println("owned_effects_expired; analysis_not_started; new_blocks_not_admitted")
+		}
+	} else if *check || *serve {
 		err = daemon.Run(*check)
 	} else {
 		action := "install"

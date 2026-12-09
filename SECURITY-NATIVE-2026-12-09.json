@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-09T15:08:20.1110883Z",
+  "checkedAt": "2026-12-09T20:02:45.6321613Z",
   "toolchain": "go version go1.27.5 windows/amd64",
   "scanner": "govulncheck v1.10.0",
   "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
@@ -8,22 +8,22 @@
   "thirdPartyJavaScriptDependencies": [],
   "targets": [
     {
-      "findingRecords": 0,
       "exitCode": 0,
-      "reportSha256": "363ad95500398303dd7bbf0fb8d61e782222adcd02249c9ad36f0b964d608329",
+      "reportSha256": "73f62b31339499063cdaa5dcb256f92c39f43c0b6b7e0d0b39d2762f76941a66",
       "os": "freebsd",
-      "passed": true,
       "arch": "amd64",
-      "databaseUpdatedAt": "2026-12-04T21:12:45Z"
+      "databaseUpdatedAt": "2026-12-04T21:12:45Z",
+      "findingRecords": 0,
+      "passed": true
     },
     {
-      "findingRecords": 0,
       "exitCode": 0,
-      "reportSha256": "098408848661af52624c7638b13f90ea98313fb7cf810a9a9f762576abb657a9",
+      "reportSha256": "194cda91739039e37a422190b8a429ba3b9cf73b15a2023778888b9c72e23b67",
       "os": "windows",
-      "passed": true,
       "arch": "amd64",
-      "databaseUpdatedAt": "2026-12-04T21:12:45Z"
+      "databaseUpdatedAt": "2026-12-04T21:12:45Z",
+      "findingRecords": 0,
+      "passed": true
     }
   ],
   "sourceScanPassed": true,

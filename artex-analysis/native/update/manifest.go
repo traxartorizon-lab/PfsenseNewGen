@@ -46,7 +46,8 @@ type Manifest struct {
 
 // This namespace contains only integration files. Neither a signed release nor
 // a compromised update origin can select base-system files, pkg repositories,
-// service commands, arbitrary destination paths or lifecycle scripts.
+// arbitrary service commands, destination paths or lifecycle hooks. The fixed
+// signed artex.sh service is the only integration boot entry.
 var permitted = map[string]uint32{
 	"artexd": 0555, "pfsense/artex_pf.php": 0444,
 	"pfsense/artex_noc.inc": 0444, "pfsense/artex_noc.priv.inc": 0444,
@@ -55,6 +56,7 @@ var permitted = map[string]uint32{
 	"dashboard/connected.css": 0444, "LICENSE": 0444, "NOTICE.md": 0444,
 	"dashboard/dashboard.css":  0444,
 	"pfsense/artex_config.php": 0444,
+	"pfsense/artex.sh":         0555,
 }
 var versionPattern = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$`)
 var commitPattern = regexp.MustCompile(`^(?:[a-f0-9]{40}|[a-f0-9]{64})$`)

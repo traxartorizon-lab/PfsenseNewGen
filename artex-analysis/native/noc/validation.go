@@ -131,6 +131,9 @@ func validateCommand(c Command) error {
 }
 
 func validateObservation(o Observation, now time.Time) error {
+	if o.OriginInterface != "" && !ifacePattern.MatchString(o.OriginInterface) {
+		return ErrObservation
+	}
 	b := o.Block
 	a, canonical := canonicalIP(b.IP)
 	if !canonical || aliases[b.Action] == "" || b.Alias != aliases[b.Action] || !ifacePattern.MatchString(o.Interface) || b.Revision == 0 || b.Revision > MaxRevision || o.Generation > MaxRevision || !tokenPattern.MatchString(b.EventID) || !tokenPattern.MatchString(b.EvidenceID) || b.ApplicationStatus != "simulation_only" {
@@ -189,7 +192,7 @@ func validateState(s State) error {
 			return ErrState
 		}
 		// Validate the stored evidence shape without requiring it to remain fresh.
-		o := Observation{Block: b.Policy, Interface: b.Interface, Risk: b.Risk, ObservedAt: b.ObservedAt, AssetID: b.AssetID, BindingID: b.BindingID, Generation: b.Generation}
+		o := Observation{Block: b.Policy, Interface: b.Interface, OriginInterface: b.OriginInterface, Risk: b.Risk, ObservedAt: b.ObservedAt, AssetID: b.AssetID, BindingID: b.BindingID, Generation: b.Generation}
 		if validateObservation(o, b.ObservedAt) != nil {
 			return ErrState
 		}

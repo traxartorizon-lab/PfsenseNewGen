@@ -14,6 +14,22 @@ import (
 	"time"
 )
 
+var ErrCapacity = errors.New("policy_capacity_reached")
+
+type rejectionError struct{ reason string }
+
+func (e rejectionError) Error() string { return fmt.Sprintf("policy_rejected:%s", e.reason) }
+func (e rejectionError) Is(target error) bool {
+	if target != ErrCapacity {
+		return false
+	}
+	switch e.reason {
+	case "block_capacity_reached", "event_capacity_reached", "revision_capacity_reached", "binding_capacity_reached":
+		return true
+	}
+	return false
+}
+
 type entry struct {
 	block              Block
 	firstSeen, expires int64
@@ -617,7 +633,7 @@ func (e *Engine) ApplyBatch(admissions []Admission, now time.Time, expectedFinge
 	for _, admission := range admissions {
 		result := draft.ingest(admission.Event, admission.Channel, n, admission.Options)
 		if result.Status == "rejected" {
-			return nil, fmt.Errorf("policy_rejected:%s", result.Reason)
+			return nil, rejectionError{reason: result.Reason}
 		}
 		results = append(results, result)
 	}

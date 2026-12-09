@@ -30,7 +30,7 @@ try {
  New-Item -ItemType Directory -Path $source,$input|Out-Null
  $archive=Join-Path $work 'source.tar'
  Push-Location $root
- try {& git archive --format=tar --output=$archive $SourceCommit;if($LASTEXITCODE -ne 0){throw 'Source export failed'}}finally{Pop-Location}
+ try {& git archive --format=tar --output=$archive $SourceCommit artex-analysis pfsense dashboard;if($LASTEXITCODE -ne 0){throw 'Source export failed'}}finally{Pop-Location}
  & tar.exe -xf $archive -C $source
  if($LASTEXITCODE -ne 0){throw 'Source extraction failed'}
  $env:GOROOT=Join-Path $root '.tools\go1.27.5\go';$env:GOTOOLCHAIN='local';$env:GOPROXY='off';$env:GOSUMDB='off';$env:GOFLAGS='-mod=readonly';$env:CGO_ENABLED='0'

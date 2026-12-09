@@ -4,9 +4,9 @@ Protótipo de uma política defensiva que prioriza bloquear suspeitas, conforme 
 
 **A execução padrão continua em simulação e o projeto ainda não é um pacote pfSense para produção.** Um experimento explícito de laboratório já aplicou bloqueios reais no PF, com pacotes controlados e escopo fixo; isso não habilita contenção de uma rede real. O plano declarativo **não é uma configuração importável** do pfSense.
 
-**Validação de 09/12:** Go 1.27.5; 145 testes Go e 120 Node aprovados; NOC com 31 verificações reais de autenticação/arquivos e bloqueio/liberação no PF. O instalador passou testes de recuperação, inclusive proteções de arquivos no FreeBSD. `govulncheck` não encontrou achados conhecidos nos dois alvos; sua base ainda informa 04/12. Permanecem pendências do Node e da base pfSense. [Resultados e limites](SECURITY-REVIEW.md).
+**Validação de 09/12:** Go 1.27.5; 151 testes Go e 122 Node aprovados; NOC com 31 verificações reais de autenticação/arquivos e bloqueio/liberação no PF. O instalador passou testes de recuperação, inclusive proteções de arquivos no FreeBSD. `govulncheck` não encontrou achados conhecidos nos dois alvos; sua base ainda informa 04/12. Permanecem pendências do Node e da base pfSense. [Resultados e limites](SECURITY-REVIEW.md).
 
-O protótipo conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. O pipeline nativo Go foi executado em **pfSense CE 2.9.2**, build `20261204-0514`: o lote histórico como `nobody` gerou cinco intenções em memória; o ensaio posterior como root confirmou aplicação e reversão reais no PF isolado. Os sinais e a resposta analítica eram sintéticos, com backend `fixture` e **zero chamadas à API**. O NOC já tem persistência e releitura do diário no laboratório; recuperação após morte do processo, sensor de produção e conector persistente ainda exigem validação. O modelo estatístico local tem testes e ainda não está ligado a um serviço de coleta real. [Agente nativo](NATIVE-AGENT.md), [lote histórico](NATIVE-VALIDATION.json) e [prova PF](PF-LAB-VALIDATION.json).
+O protótipo conecta contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. No **pfSense CE 2.9.2**, doze cabeçalhos UDP controlados em uma TAP geraram logs reais do kernel. O leitor protegido e o classificador ARTEX estatístico produziram uma intenção que o controlador NOC aplicou no PF de laboratório; pacotes confirmaram bloqueio automático, controle não afetado e liberação temporária, sem nuvem. Esse ensaio usou diário em memória e child anchor exclusivo. Persistência nativa e autenticação HTTPS foram ensaiadas separadamente. Serviço de produção continua pendente. [Coleta e contenção](COLLECTOR-NATIVE-VALIDATION.json), [PF persistente](NOC-NATIVE-VALIDATION.json).
 
 A leitura local verificável passou seis verificações no pfSense como `nobody` (UID 65534): arquivo protegido aceito; arquivo gravável por terceiros, link simbólico e três flags de identidade recusados. Isso verifica o arquivo local e não autentica o processo sensor. [Leitura local](LOCAL-SOURCE.md) e [resultado](LOCAL-SOURCE-VALIDATION.json).
 
@@ -31,7 +31,7 @@ O backend OpenAI só é selecionado com `--openai`, exige `OPENAI_API_KEY` e `AR
 3. `lib/analysis.mjs` mantém evidências e mapeamentos privados em memória. O pacote analítico usa referências pseudonimizadas de sujeitos e pares, evidências e candidatos permitidos; não envia IPs literais. Seu digest vincula o pacote à política, à revisão da normalização e ao contexto local de identidade. Nas informações de sinal, `sourcePort` pertence a `subjectRef` e `destinationPort` a `peerRef`, inclusive quando a direção do pacote observado está invertida.
 4. O analisador responde com IDs de evidências e candidatos, ação e risco dentre os oferecidos. O host revalida digest, prazo, replay, política, vínculos do ativo e escopo antes de admitir as ações no simulador. Uma resposta não escolhe IPs, TTLs ou comandos arbitrários. Alteração relevante de identidade DHCP invalida o contexto anterior. A classificação `benign` ou a ação `observe` não liberam bloqueios existentes.
 
-O contexto, as evidências e os candidatos são limitados em tamanho e quantidade. Essa base ainda não correlaciona automaticamente todo o histórico de uma rede, não mede falsos positivos e não possui dataset de detecção validado. A aprovação humana por ocorrência não é exigida pela política: a fronteira de autorização é a validação local. Indisponibilidade ou resposta inválida da análise não impedem as intenções preventivas locais já admitidas. Há um classificador estatístico local testado, ainda sem coleta contínua em serviço. Redundância com um provedor externo e LLM local continuam pendentes.
+O contexto, as evidências e os candidatos são limitados. A base ainda não correlaciona todo o histórico da rede, não mede falsos positivos e não possui dataset de detecção validado. A aprovação humana por ocorrência não é exigida: a autorização vem da validação local. O classificador estatístico foi ensaiado com metadados reais controlados. Há um serviço experimental com fila de 128 origens e descarte de evidência antiga; o NOC informa cobertura parcial em sobrecarga. Serviço contínuo, recuperação independente, C2/upload/quarentena ao vivo, provedor externo e LLM local continuam pendentes.
 
 `config/artex-analysis-plan.json` registra o estado e as próximas lacunas. `analysis-demo.mjs` e `cmd/pfsense-ligth` continuam em simulação. No caminho nativo, `native/eve`, `native/policy` e `native/ledger` executam normalização, política e validação no mesmo processo Go. A aplicação real restrita é um ensaio separado em `cmd/artex-lab-enforce`, com `native/labpf`, acionado explicitamente pelo operador como root.
 
@@ -40,6 +40,8 @@ O contexto, as evidências e os candidatos são limitados em tamanho e quantidad
 `dashboard/connected.*`, `pfsense/` e `native/noc`/`native/noclocal` implementam liberação de 15/30/60 minutos, exceção exata removível, revisão, diário persistido e novo bloqueio por suspeita nova. O gateway usa sessão nativa e socket local exclusivo para root. **O laboratório confirmou operações NOC→PF, persistência nativa e 31 verificações de autenticação/arquivos. Coleta contínua e ciclo de serviço de produção ainda não foram validados.** [Gateway](pfsense/README.md), [PF nativo](NOC-NATIVE-VALIDATION.json), [autenticação](NOC-AUTH-VALIDATION.json).
 
 Cada bloqueio oferece **Desbloquear**, com confirmação, motivo e revisão. Uma nova suspeita pode bloquear novamente durante a liberação temporária; a exceção permanece até remoção manual. No backend nativo, o alcance é global para aquele IP e tipo de bloqueio, em todas as interfaces, conforme informado na tela. O laboratório genérico também suporta escopos por interface. O NOC conectado persiste exceções e auditoria no diário protegido; a demonstração anterior mantém dados somente em memória e não aplica ações no PF.
+
+O painel distingue a interface de origem da evidência do alcance do bloqueio. O histórico é limitado: para admitir novas detecções, registros antigos já expirados e confirmados como removidos podem ser descartados com suas referências de auditoria. Exceções permanentes e efeitos incertos são preservados.
 
 Abra [dashboard/index.html](dashboard/index.html) diretamente no navegador do PC. A página funciona com arquivos locais, sem instalar dependências, abrir servidor, consultar APIs ou carregar recursos de terceiros. Os quatro arquivos do diretório `dashboard` devem permanecer juntos.
 
@@ -70,7 +72,7 @@ O runner embutido 24.22.3 foi usado somente para testes offline com dados sinté
 Na raiz deste repositório:
 
 ```powershell
-node --test
+node tools/run-tests.mjs
 node cli.mjs config/lab.json fixtures/suspicions.jsonl
 ```
 
@@ -78,7 +80,7 @@ Os atalhos equivalentes são `npm test` e `npm run demo`. O primeiro comando exe
 
 ### Testar e compilar o componente Go
 
-O módulo declara Go **1.27.0** em `artex-analysis/go.mod`, sem dependências externas. Use um toolchain instalado e revisado; `GOTOOLCHAIN=local` impede obtenção automática de outro toolchain e `GOPROXY=off` desabilita o proxy de módulos. Na raiz, em PowerShell no Windows:
+O módulo declara Go **1.27.5** em `artex-analysis/go.mod`, sem dependências externas. Use um toolchain instalado e revisado; `GOTOOLCHAIN=local` impede obtenção automática de outro toolchain e `GOPROXY=off` desabilita o proxy de módulos. Na raiz, em PowerShell no Windows:
 
 ```powershell
 Push-Location .\artex-analysis
@@ -105,7 +107,7 @@ Pop-Location
 
 ### Pipeline nativo no pfSense
 
-`lab/Build-NativeLabMedia.ps1` testa e compila os componentes nativos e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binários FreeBSD e fixtures. A compilação atual passou **145 testes Go e `go vet`**; a suíte Node passou **120 testes**. Os registros antigos permanecem históricos. As provas recentes estão em [NOC-NATIVE-VALIDATION.json](NOC-NATIVE-VALIDATION.json), [NOC-AUTH-VALIDATION.json](NOC-AUTH-VALIDATION.json) e [INSTALL-RECOVERY-VALIDATION.json](INSTALL-RECOVERY-VALIDATION.json).
+`lab/Build-NativeLabMedia.ps1` testa e compila os componentes nativos e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binários FreeBSD e fixtures. A compilação atual passou **151 testes Go e `go vet`**; a suíte Node passou **122 testes**. Os registros antigos permanecem históricos. As provas recentes estão em [NOC-NATIVE-VALIDATION.json](NOC-NATIVE-VALIDATION.json), [NOC-AUTH-VALIDATION.json](NOC-AUTH-VALIDATION.json) e [INSTALL-RECOVERY-VALIDATION.json](INSTALL-RECOVERY-VALIDATION.json).
 
 O lote histórico FreeBSD/amd64, sem CGO, executado como `nobody` (UID 65534), produziu quatro registros, nenhum rejeitado, análise `fixture` aceita e cinco intenções simuladas. A mídia e o shell foram encerrados naquela execução, conforme [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json). A mídia de dados não é um instalador offline. Comandos e limites do agente estão em [NATIVE-AGENT.md](NATIVE-AGENT.md).
 

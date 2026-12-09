@@ -67,9 +67,8 @@ func serve(cfg Config) error {
 	defer cancel()
 	serving := make(chan error, 1)
 	go func() { serving <- noclocal.Serve(ctx, controller) }()
-	ticker, heartbeat, sourceCheck := time.NewTicker(500*time.Millisecond), time.NewTicker(2*time.Second), time.NewTicker(5*time.Second)
+	ticker, sourceCheck := time.NewTicker(500*time.Millisecond), time.NewTicker(5*time.Second)
 	defer ticker.Stop()
-	defer heartbeat.Stop()
 	defer sourceCheck.Stop()
 	learning := time.NewTicker(30 * time.Second)
 	defer learning.Stop()
@@ -88,7 +87,13 @@ func serve(cfg Config) error {
 	for _, b := range state.Blocks {
 		revision = max(revision, b.SourceRevision)
 	}
+	queue := behavior.NewQueue()
+	working := make(chan error, 1)
+	go func() { working <- runEffects(ctx, controller, detector, queue, revision) }()
+	overloadUntil := time.Time{}
 	checkSource := func() {
+		queue.SetEnabled(false, time.Now())
+		controller.SetCollectorReady(false)
 		current, e := configuration()
 		if e != nil {
 			configurationCurrent = false
@@ -98,22 +103,27 @@ func serve(cfg Config) error {
 		}
 		producerOK = configurationCurrent && behavior.NativeProducerSecure()
 		if !producerOK {
-			controller.SetCollectorReady(false)
+			window = behavior.NewWindow()
 			return
 		}
 		if tail == nil {
 			tail, _ = behavior.OpenTail()
 		}
 		controller.SetCollectorReady(tail != nil)
+		queue.SetEnabled(tail != nil, time.Now())
 	}
 	checkSource()
 	for {
 		select {
 		case <-ctx.Done():
 			cancel()
-			return <-serving
+			return errors.Join(<-serving, <-working)
 		case e := <-serving:
-			return errors.Join(ErrRuntime, e)
+			cancel()
+			return errors.Join(ErrRuntime, e, <-working)
+		case e := <-working:
+			cancel()
+			return errors.Join(ErrRuntime, e, <-serving)
 		case <-sourceCheck.C:
 			checkSource()
 		case <-learning.C:
@@ -122,10 +132,6 @@ func serve(cfg Config) error {
 					statistical.LearnNormal(analysis.Signal{SignatureID: &sample.SignatureID, Occurrences: &sample.Count})
 				}
 			}
-		case <-heartbeat.C:
-			// Reconciliation continues during a collector outage, retaining operator
-			// recovery and expiry instead of tying them to model/network availability.
-			_ = controller.Tick(time.Now().UTC())
 		case <-ticker.C:
 			if !producerOK || tail == nil {
 				continue
@@ -133,9 +139,13 @@ func serve(cfg Config) error {
 			lines, e := tail.Poll()
 			if e != nil {
 				controller.SetCollectorReady(false)
+				queue.SetEnabled(false, time.Now())
 				tail.Close()
 				tail = nil
 				continue
+			}
+			if tail.Backlogged() {
+				overloadUntil = time.Now().Add(30 * time.Second)
 			}
 			for _, line := range lines {
 				if ctx.Err() != nil {
@@ -150,26 +160,63 @@ func serve(cfg Config) error {
 				}
 				sample, e := window.Add(record, at)
 				if e != nil {
-					controller.SetCollectorReady(false)
+					if errors.Is(e, behavior.ErrCapacity) {
+						overloadUntil = time.Now().Add(30 * time.Second)
+					}
 					continue
 				}
 				if sample == nil {
 					continue
 				}
-				blocks, risk, e := detector.Probe(ctx, *sample)
-				if e != nil {
-					continue
+				_ = queue.Offer(*sample, time.Now())
+			}
+			controller.SetCollectorOverloaded(time.Now().Before(overloadUntil) || queue.Overloaded(time.Now()))
+		}
+	}
+}
+
+// Effects are serialized separately from ingestion. Reconciliation takes
+// priority over another candidate, including when the source is unavailable.
+// This worker is not the still-pending independent crash guardian.
+func runEffects(ctx context.Context, controller *noc.Controller, detector *behavior.Detector, queue *behavior.Queue, revision uint64) error {
+	quantum := time.NewTicker(250 * time.Millisecond)
+	defer quantum.Stop()
+	lastReconcile := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-quantum.C:
+			if time.Since(lastReconcile) >= 2*time.Second {
+				_ = controller.Tick(time.Now().UTC())
+				lastReconcile = time.Now()
+			}
+			sample, epoch, ok := queue.Take(time.Now())
+			if !ok {
+				continue
+			}
+			blocks, risk, err := detector.Probe(ctx, sample)
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err != nil {
+				if errors.Is(err, policy.ErrCapacity) {
+					queue.MarkLoss(time.Now())
 				}
-				for _, block := range blocks {
-					if revision >= noc.MaxRevision {
-						return ErrRuntime
-					}
-					revision++
-					block.Revision = revision
-					now := time.Now().UTC()
-					if e = controller.Observe(noc.Observation{Block: block, Interface: "global", Risk: risk, ObservedAt: sample.ObservedAt.UTC()}, now); e != nil {
-						controller.SetCollectorReady(false)
-					}
+				continue
+			}
+			if !queue.Current(epoch) {
+				queue.MarkLoss(time.Now())
+				continue
+			}
+			for _, block := range blocks {
+				if revision >= noc.MaxRevision {
+					return ErrRuntime
+				}
+				revision++
+				block.Revision = revision
+				if controller.Observe(noc.Observation{Block: block, Interface: "global", OriginInterface: sample.Interface, Risk: risk, ObservedAt: sample.ObservedAt.UTC()}, time.Now().UTC()) != nil {
+					queue.MarkLoss(time.Now())
 				}
 			}
 		}

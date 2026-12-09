@@ -298,6 +298,23 @@ func (s *Network) writeFrame(frame []byte, deadline time.Time) error {
 	}
 }
 
+func (s *Network) MetadataProbes() error {
+	if s == nil || !s.initialized || s.closed || !s.ownsInterface() || !s.ownsDevice() {
+		return errors.New("invalid_lab_network_identity")
+	}
+	deadline := time.Now().Add(time.Second)
+	for i := 0; i < 12; i++ {
+		frame, err := metadataProbe(s.mac, i)
+		if err != nil {
+			return err
+		}
+		if err = s.writeFrame(frame, deadline); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Network) Probe(source byte, upload bool, wantPass bool) error {
 	if s == nil || !s.initialized || s.closed {
 		return errors.New("invalid_lab_network_lifecycle")

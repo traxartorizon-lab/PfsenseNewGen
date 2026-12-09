@@ -44,6 +44,8 @@ try {
  if($LASTEXITCODE -ne 0){throw 'FreeBSD local source test build failed'}
  & $go test -c -trimpath -o (Join-Path $stage 'updatetests') ./native/update
  if($LASTEXITCODE -ne 0){throw 'FreeBSD integration installer test build failed'}
+ & $go test -c -trimpath -o (Join-Path $stage 'behaviortests') ./native/behavior
+ if($LASTEXITCODE -ne 0){throw 'FreeBSD collector test build failed'}
 } finally {Pop-Location}
 $copies=@{'config\lab.json'='policy.json';'config\suricata-lab.json'='eveconf.json';'fixtures\eve.synthetic.jsonl'='eve.jsonl';'artex-analysis\LICENSE'='LICENSE';'artex-analysis\NOTICE.md'='NOTICE.md'}
 foreach($source in $copies.Keys){Copy-Item -LiteralPath (Join-Path $root $source) -Destination (Join-Path $stage $copies[$source])}

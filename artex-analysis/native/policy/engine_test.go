@@ -2,6 +2,7 @@
 package policy
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -382,7 +383,7 @@ func TestApplyBatchRevalidatesAndRollsBackAllState(t *testing.T) {
 			t.Fatal("incomplete context changed state")
 		}
 	}
-	if _, err := e.ApplyBatch([]Admission{{Event: testExternal(), Channel: testChannel}, {Event: x, Channel: testChannel}}, testNow, fp, ips); err == nil || err.Error() != "policy_rejected:block_capacity_reached" {
+	if _, err := e.ApplyBatch([]Admission{{Event: testExternal(), Channel: testChannel}, {Event: x, Channel: testChannel}}, testNow, fp, ips); err == nil || err.Error() != "policy_rejected:block_capacity_reached" || !errors.Is(err, ErrCapacity) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(before, e.state) {

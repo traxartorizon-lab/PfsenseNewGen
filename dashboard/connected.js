@@ -63,7 +63,7 @@ export function parseSnapshot(value) {
     blocks: boundedRows(s.blocks, 128, b => {
       if (!Number.isSafeInteger(b.revision) || b.revision < 1) fail('invalid_snapshot');
       return { id: textField(b.id, 200), revision: b.revision, action: textField(b.action, 64), alias: textField(b.alias, 128, true),
-        ip: textField(b.ip, 64), interface: textField(b.interface, 64), risk: textField(b.risk, 64), observedAt: timestamp(b.observedAt),
+        ip: textField(b.ip, 64), interface: textField(b.interface, 64), originInterface: textField(b.originInterface ?? '',32,true), risk: textField(b.risk, 64), observedAt: timestamp(b.observedAt),
         expiresAt: timestamp(b.expiresAt, true), status: textField(b.status, 64), reason: textField(b.reason ?? '', 1024, true) };
     }),
     exceptions: boundedRows(s.exceptions, 128, e => ({ id: textField(e.id, 200), blockId: textField(e.blockId, 200),
@@ -256,7 +256,7 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
   function render() {
     const snapshot = controller.state.snapshot;
     if (el('modeLabel')) el('modeLabel').textContent = snapshot?.mode === 'defense' ? 'Defesa local' : 'Laboratório: eventos sintéticos';
-    if (el('sourceStatus')) el('sourceStatus').textContent = !snapshot ? 'Aguardando estado da coleta.' : snapshot.mode !== 'defense' ? 'Evidências sintéticas; sem sensor de produção.' : snapshot.notices.includes('collector_ready') ? 'Coleta local ativa.' : 'Coleta não confirmada; liberações confirmadas pelo firewall continuam disponíveis.';
+    if (el('sourceStatus')) el('sourceStatus').textContent = !snapshot ? 'Aguardando estado da coleta.' : snapshot.mode !== 'defense' ? 'Evidências sintéticas; sem sensor de produção.' : !snapshot.notices.includes('collector_ready') ? 'Coleta não confirmada; liberações confirmadas pelo firewall continuam disponíveis.' : snapshot.notices.includes('collector_overloaded') ? 'Sobrecarga na coleta; cobertura parcial. Confira os bloqueios e as exceções.' : 'Coleta local ativa.';
     if (snapshot) {
       el('activeCount').textContent = snapshot.blocks.filter(b => b.status === 'blocked').length;
       el('pendingCount').textContent = snapshot.blocks.filter(b => b.status === 'pending').length;
@@ -265,7 +265,7 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('sequenceLabel').textContent = `SEQUÊNCIA ${snapshot.sequence}`;
       const rows = snapshot.blocks.map(block => {
         const row = make('tr');
-        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, block.interface === 'global' ? 'Global · todas as interfaces' : block.interface, block.alias, 'mono');
+        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, `Origem: ${block.originInterface || 'não informada'}`, `${block.interface === 'global' ? 'Global · todas as interfaces' : block.interface} · ${block.alias}`, 'mono');
         cell(row, block.risk); const time = cell(row, dateLabel(block.observedAt));
         const expiry = make('span', remaining(block.expiresAt, controller.serverNow()), 'cell-secondary'); expiry.dataset.expires = block.expiresAt; time.append(expiry);
         const status = make('td'), badge = make('span', stateLabel(block.status), 'connected-status');

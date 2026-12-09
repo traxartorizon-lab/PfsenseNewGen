@@ -7,6 +7,7 @@ package noc
 import (
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
@@ -72,6 +73,7 @@ type Command struct {
 type Observation struct {
 	Block              policy.Block
 	Interface, Risk    string
+	OriginInterface    string
 	ObservedAt         time.Time
 	AssetID, BindingID string
 	Generation         uint64
@@ -80,26 +82,27 @@ type Observation struct {
 // Block is the durable record passed to the constrained backend. Policy retains
 // evidence and state-invalidation details; Revision is the operator revision.
 type Block struct {
-	ID             string       `json:"id"`
-	Revision       uint64       `json:"revision"`
-	Action         string       `json:"action"`
-	Alias          string       `json:"alias"`
-	IP             string       `json:"ip"`
-	Interface      string       `json:"interface"`
-	Risk           string       `json:"risk"`
-	ObservedAt     time.Time    `json:"observedAt"`
-	ExpiresAt      time.Time    `json:"expiresAt"`
-	Status         string       `json:"status"`
-	Reason         string       `json:"reason"`
-	Policy         policy.Block `json:"policy"`
-	SourceRevision uint64       `json:"sourceRevision"`
-	Desired        bool         `json:"desired"`
-	LastApplied    bool         `json:"lastApplied"`
-	Confirmed      bool         `json:"confirmed"`
-	ReleasedUntil  time.Time    `json:"releasedUntil"`
-	AssetID        string       `json:"assetId"`
-	BindingID      string       `json:"bindingId"`
-	Generation     uint64       `json:"generation"`
+	ID              string       `json:"id"`
+	Revision        uint64       `json:"revision"`
+	Action          string       `json:"action"`
+	Alias           string       `json:"alias"`
+	IP              string       `json:"ip"`
+	Interface       string       `json:"interface"`
+	OriginInterface string       `json:"originInterface,omitempty"`
+	Risk            string       `json:"risk"`
+	ObservedAt      time.Time    `json:"observedAt"`
+	ExpiresAt       time.Time    `json:"expiresAt"`
+	Status          string       `json:"status"`
+	Reason          string       `json:"reason"`
+	Policy          policy.Block `json:"policy"`
+	SourceRevision  uint64       `json:"sourceRevision"`
+	Desired         bool         `json:"desired"`
+	LastApplied     bool         `json:"lastApplied"`
+	Confirmed       bool         `json:"confirmed"`
+	ReleasedUntil   time.Time    `json:"releasedUntil"`
+	AssetID         string       `json:"assetId"`
+	BindingID       string       `json:"bindingId"`
+	Generation      uint64       `json:"generation"`
 }
 
 type Exception struct {
@@ -153,17 +156,18 @@ type State struct {
 }
 
 type SnapshotBlock struct {
-	ID         string    `json:"id"`
-	Revision   uint64    `json:"revision"`
-	Action     string    `json:"action"`
-	Alias      string    `json:"alias"`
-	IP         string    `json:"ip"`
-	Interface  string    `json:"interface"`
-	Risk       string    `json:"risk"`
-	ObservedAt time.Time `json:"observedAt"`
-	ExpiresAt  time.Time `json:"expiresAt"`
-	Status     string    `json:"status"`
-	Reason     string    `json:"reason"`
+	ID              string    `json:"id"`
+	Revision        uint64    `json:"revision"`
+	Action          string    `json:"action"`
+	Alias           string    `json:"alias"`
+	IP              string    `json:"ip"`
+	Interface       string    `json:"interface"`
+	OriginInterface string    `json:"originInterface,omitempty"`
+	Risk            string    `json:"risk"`
+	ObservedAt      time.Time `json:"observedAt"`
+	ExpiresAt       time.Time `json:"expiresAt"`
+	Status          string    `json:"status"`
+	Reason          string    `json:"reason"`
 }
 
 type Snapshot struct {
@@ -178,12 +182,13 @@ type Snapshot struct {
 }
 
 type Controller struct {
-	mu             sync.Mutex
-	state          State
-	backend        Backend
-	store          Store
-	healthy        bool
-	clock          time.Time
-	mode           string
-	collectorReady bool
+	mu                  sync.Mutex
+	state               State
+	backend             Backend
+	store               Store
+	healthy             bool
+	clock               time.Time
+	mode                string
+	collectorReady      atomic.Bool
+	collectorOverloaded atomic.Bool
 }

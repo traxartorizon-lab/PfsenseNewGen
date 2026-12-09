@@ -1,7 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package noc
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+func TestCollectorHealthDoesNotWaitForFirewallMutation(t *testing.T) {
+	c, err := NewForMode(State{}, &memoryBackend{}, &memoryStore{}, "defense")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	done := make(chan struct{})
+	go func() { c.SetCollectorReady(true); c.SetCollectorOverloaded(true); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		c.mu.Unlock()
+		t.Fatal("source_reporting_blocked_by_firewall")
+	}
+	c.mu.Unlock()
+	notices := map[string]bool{}
+	for _, notice := range c.Snapshot(testNow).Notices {
+		notices[notice] = true
+	}
+	if !notices["collector_ready"] || !notices["collector_overloaded"] || !c.Snapshot(testNow).Healthy {
+		t.Fatal("source_health_conflated_with_kernel_confirmation")
+	}
+}
 
 func TestUnavailableCollectorDoesNotPreventOperatorRecovery(t *testing.T) {
 	backend, store := &memoryBackend{}, &memoryStore{}
@@ -23,6 +50,42 @@ func TestUnavailableCollectorDoesNotPreventOperatorRecovery(t *testing.T) {
 		if notice == "collector_unavailable" {
 			t.Fatal("stale source notice")
 		}
+	}
+}
+
+func TestOriginIsPersistedWithoutChangingGlobalExceptionScope(t *testing.T) {
+	backend, store := &memoryBackend{}, &memoryStore{}
+	c, err := NewForMode(State{}, backend, store, "defense")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := observation(testNow, 1, "origin-first")
+	o.Interface = "global"
+	o.OriginInterface = "hn0"
+	b := observe(t, c, o, testNow)
+	if store.state.Blocks[0].OriginInterface != "hn0" {
+		t.Fatal("origin_not_persisted")
+	}
+	c, err = NewForMode(store.state, backend, store, "defense")
+	if err != nil || c.Tick(testNow) != nil {
+		t.Fatal("origin_reload_failed")
+	}
+	if _, err = c.Execute(Command{Action: "add_exception", BlockID: b.ID, ExpectedRevision: c.Snapshot(testNow).Blocks[0].Revision, Reason: "Verified source", RequestID: "origin-exception"}, admin, testNow); err != nil {
+		t.Fatal(err)
+	}
+	o = observation(testNow.Add(time.Second), 2, "origin-second")
+	o.Interface = "global"
+	o.OriginInterface = "hn1"
+	if err = c.Observe(o, testNow.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	s := c.Snapshot(testNow.Add(time.Second))
+	if s.Blocks[0].Interface != "global" || s.Blocks[0].OriginInterface != "hn1" || s.Blocks[0].Status != "exception" || len(s.Exceptions) != 1 || s.Exceptions[0].Interface != "global" {
+		t.Fatal("origin_changed_effect_scope")
+	}
+	o.OriginInterface = "invalid interface"
+	if c.Observe(o, testNow.Add(time.Second)) != ErrObservation {
+		t.Fatal("invalid_origin_accepted")
 	}
 }
 

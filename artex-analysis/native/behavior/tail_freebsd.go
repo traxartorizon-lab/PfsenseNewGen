@@ -14,10 +14,11 @@ import (
 const FilterPath = "/var/log/filter.log"
 
 type Tail struct {
-	file     *os.File
-	identity os.FileInfo
-	partial  []byte
-	dropping bool
+	file       *os.File
+	identity   os.FileInfo
+	partial    []byte
+	dropping   bool
+	backlogged bool
 }
 
 func protectedLog() (os.FileInfo, error) {
@@ -75,6 +76,7 @@ func (t *Tail) open(startAtEnd bool) error {
 	t.identity = info
 	t.partial = nil
 	t.dropping = false
+	t.backlogged = false
 	return nil
 }
 func OpenTail() (*Tail, error) {
@@ -101,6 +103,19 @@ func (t *Tail) Poll() ([]string, error) {
 	if t == nil || t.file == nil {
 		return nil, ErrRecord
 	}
+	// Permission changes must be noticed even when a busy writer prevents EOF.
+	if _, err := protectedLog(); err != nil {
+		return nil, err
+	}
+	info, err := t.file.Stat()
+	if err != nil {
+		return nil, ErrRecord
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != 0 || stat.Nlink > 1 || info.Mode().Perm()&0022 != 0 || !info.Mode().IsRegular() {
+		return nil, ErrRecord
+	}
+	t.backlogged = false
 	lines := []string{}
 	var data [4096]byte
 	for budget := 0; budget < 65536; {
@@ -157,5 +172,13 @@ func (t *Tail) Poll() ([]string, error) {
 			return nil, ErrRecord
 		}
 	}
+	position, e := t.file.Seek(0, io.SeekCurrent)
+	current, e2 := t.file.Stat()
+	if e != nil || e2 != nil {
+		return nil, ErrRecord
+	}
+	t.backlogged = current.Size() > position
 	return lines, nil
 }
+
+func (t *Tail) Backlogged() bool { return t != nil && t.backlogged }

@@ -81,6 +81,32 @@ func indexPending(s State, id string) int {
 	return -1
 }
 
+// Reclaim only an already confirmed, expired and absent effect. Permanent
+// exceptions and uncertain effects are pinned. The NOC keeps bounded recent
+// history; removing a record also removes its bounded audit references.
+func reclaimExpired(s State, now time.Time) (State, bool) {
+	chosen := -1
+	for i, b := range s.Blocks {
+		if b.Confirmed && !b.Desired && !b.LastApplied && b.Status == "expired" && !b.ExpiresAt.After(now) && indexPending(s, b.ID) < 0 && !hasException(s, b) && (chosen < 0 || b.ExpiresAt.Before(s.Blocks[chosen].ExpiresAt)) {
+			chosen = i
+		}
+	}
+	if chosen < 0 {
+		return s, false
+	}
+	result := clone(s)
+	id := result.Blocks[chosen].ID
+	result.Blocks = append(result.Blocks[:chosen], result.Blocks[chosen+1:]...)
+	kept := result.Audit[:0]
+	for _, a := range result.Audit {
+		if a.BlockID != id {
+			kept = append(kept, a)
+		}
+	}
+	result.Audit = kept
+	return result, true
+}
+
 func hasException(s State, b Block) bool {
 	for _, e := range s.Exceptions {
 		if e.BlockID != b.ID || e.Action != b.Action || e.IP != b.IP || e.Interface != b.Interface {
@@ -216,6 +242,7 @@ func (c *Controller) Observe(o Observation, now time.Time) error {
 	}
 	id, _ := BlockID(o.Block.Action, o.Block.IP, o.Interface)
 	i := indexBlock(c.state, id)
+	base := c.state
 	var previous Block
 	if i >= 0 {
 		previous = c.state.Blocks[i]
@@ -226,11 +253,16 @@ func (c *Controller) Observe(o Observation, now time.Time) error {
 			return ErrStaleObservation
 		}
 	} else if len(c.state.Blocks) >= MaxBlocks {
-		return ErrCapacity
+		var reclaimed bool
+		base, reclaimed = reclaimExpired(c.state, now)
+		if !reclaimed {
+			return ErrCapacity
+		}
 	}
 	expires, _ := time.Parse(time.RFC3339Nano, o.Block.ExpiresAt)
 	b := Block{ID: id, Action: o.Block.Action, Alias: o.Block.Alias, IP: o.Block.IP, Interface: o.Interface, Risk: o.Risk, ObservedAt: o.ObservedAt.UTC(), ExpiresAt: expires.UTC(), Policy: o.Block, SourceRevision: o.Block.Revision, LastApplied: previous.LastApplied, AssetID: o.AssetID, BindingID: o.BindingID, Generation: o.Generation}
-	s := clone(c.state)
+	b.OriginInterface = o.OriginInterface
+	s := clone(base)
 	if i < 0 {
 		i = len(s.Blocks)
 		s.Blocks = append(s.Blocks, b)
@@ -392,10 +424,13 @@ func (c *Controller) snapshot(now time.Time) Snapshot {
 	s := Snapshot{Mode: c.mode, Sequence: c.state.Sequence, GeneratedAt: now.UTC(), Healthy: c.healthy, Blocks: []SnapshotBlock{}, Exceptions: append([]Exception{}, c.state.Exceptions...), Audit: append([]Audit{}, c.state.Audit...), Notices: []string{"synthetic_lab_only", "trusted_local_collector", "authenticated_local_operator", "backend_confirmation_required"}}
 	if c.mode == "defense" {
 		s.Notices[0] = "local_defense"
-		if c.collectorReady {
+		if c.collectorReady.Load() {
 			s.Notices = append(s.Notices, "collector_ready")
 		} else {
 			s.Notices = append(s.Notices, "collector_unavailable")
+		}
+		if c.collectorOverloaded.Load() {
+			s.Notices = append(s.Notices, "collector_overloaded")
 		}
 	}
 	if !validTime(now) || (!c.clock.IsZero() && now.Before(c.clock)) {
@@ -410,7 +445,7 @@ func (c *Controller) snapshot(now time.Time) Snapshot {
 				status = "pending"
 			}
 		}
-		s.Blocks = append(s.Blocks, SnapshotBlock{ID: b.ID, Revision: b.Revision, Action: b.Action, Alias: b.Alias, IP: b.IP, Interface: b.Interface, Risk: b.Risk, ObservedAt: b.ObservedAt, ExpiresAt: b.ExpiresAt, Status: status, Reason: b.Reason})
+		s.Blocks = append(s.Blocks, SnapshotBlock{ID: b.ID, Revision: b.Revision, Action: b.Action, Alias: b.Alias, IP: b.IP, Interface: b.Interface, OriginInterface: b.OriginInterface, Risk: b.Risk, ObservedAt: b.ObservedAt, ExpiresAt: b.ExpiresAt, Status: status, Reason: b.Reason})
 	}
 	return s
 }
@@ -426,7 +461,9 @@ func (c *Controller) Snapshot(now time.Time) Snapshot {
 // Source health is independent of kernel confirmation: an unavailable sensor
 // must not prevent an authenticated operator from releasing legitimate traffic.
 func (c *Controller) SetCollectorReady(ready bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.collectorReady = ready
+	c.collectorReady.Store(ready)
 }
+
+// Health reporting must not wait behind a slow kernel mutation. Overload means
+// partial evidence coverage, independently of confirmed block/release status.
+func (c *Controller) SetCollectorOverloaded(overloaded bool) { c.collectorOverloaded.Store(overloaded) }

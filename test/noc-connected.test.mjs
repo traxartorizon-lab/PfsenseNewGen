@@ -38,6 +38,26 @@ test('sensor outage is explicit while confirmed operator recovery stays availabl
   assert.throws(()=>parseSnapshot(snapshot({ notices:Array(17).fill('collector_ready') })),/invalid_snapshot/);
 });
 
+test('overload reports partial coverage without disabling confirmed recovery or claiming an unavailable source is active', async () => {
+  const overloaded = pageFixture(snapshot({ mode:'defense', notices:['local_defense','collector_ready','collector_overloaded'] }));
+  await settle();
+  assert.match(overloaded.nodes.sourceStatus.textContent,/cobertura parcial/);
+  assert.equal(overloaded.controller.writable(),true);
+  const unavailable = pageFixture(snapshot({ mode:'defense', notices:['local_defense','collector_overloaded'] }));
+  await settle();
+  assert.match(unavailable.nodes.sourceStatus.textContent,/Coleta não confirmada/);
+});
+
+test('observed interface is separate from global mitigation scope and older snapshots remain readable', async () => {
+  const data=snapshot({ mode:'defense', blocks:[{...snapshot().blocks[0],interface:'global',originInterface:'hn0'}] });
+  const {nodes}=pageFixture(data); await settle();
+  const cell=nodes.blocksBody.children[0].children[1];
+  assert.equal(cell.children[0].textContent,'Origem: hn0');
+  assert.match(cell.children[1].textContent,/Global · todas as interfaces/);
+  assert.equal(parseSnapshot(snapshot()).blocks[0].originInterface,'');
+  assert.throws(()=>parseSnapshot(snapshot({blocks:[{...data.blocks[0],originInterface:'x'.repeat(33)}]})),/invalid_snapshot/);
+});
+
 test('read-only, unhealthy, regressed and stale states cannot send a command', async () => {
   let clock = 0, current = snapshot(), calls = 0;
   const controller = createConnectedController({ now: () => clock, canWrite: true, csrf: 'token', fetchFn: async () => { calls++; return read(current); } });

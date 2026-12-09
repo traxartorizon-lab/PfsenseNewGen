@@ -234,6 +234,13 @@ func (p *nativePipeline) analyzeFixture(ctx context.Context, now time.Time) ([]p
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--collector-source-selftest" {
+		if err := runCollectorSource(); err != nil {
+			fmt.Fprintln(os.Stderr, "collector_source_lab_failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--native-noc-selftest" {
 		if err := runNativeNOC(); err != nil {
 			fmt.Fprintln(os.Stderr, "native_noc_lab_failed:", err)

@@ -14,7 +14,10 @@ var unsupported = errors.New("noc_local_requires_freebsd_amd64")
 type Store struct{}
 
 func OpenStore() (*Store, error)                   { return nil, unsupported }
+func OpenDefenseStore() (*Store, error)            { return nil, unsupported }
+func ReadDefenseState() (noc.State, error)         { return noc.State{}, unsupported }
 func (*Store) Load() (noc.State, error)            { return noc.State{}, unsupported }
 func (*Store) Save(noc.State) error                { return unsupported }
 func (*Store) Close() error                        { return nil }
+func (*Store) PrepareSocket() error                { return unsupported }
 func Serve(context.Context, *noc.Controller) error { return unsupported }

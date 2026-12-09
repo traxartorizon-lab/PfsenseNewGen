@@ -1,0 +1,15 @@
+# Atualizações da base e da integração
+
+A base continua sendo pfSense CE oficial. Firmware, kernel, bibliotecas e pacotes Netgate usam o procedimento normal em **System > Update**. O projeto não substitui esses repositórios, não modifica o atualizador oficial e não instala pacotes genéricos do FreeBSD sobre a base.
+
+ARTEX, coletor e NOC terão ciclo próprio de versões. Uma nova ISO será necessária para reinstalação ou mudança da imagem inicial, não para cada atualização de firmware. A integração precisa ser validada para cada combinação de versão CE, ABI do kernel e versão principal/secundária do PHP. Versões futuras não são automaticamente consideradas compatíveis.
+
+`artex-analysis/native/update` já verifica assinatura Ed25519, validade, sequência contra downgrade, compatibilidade exata e lista fixa de arquivos pertencentes à integração. Também confere conteúdo e hash do arquivo USTAR assinado, com tamanho total limitado: links, caminhos extras, permissões privilegiadas e conteúdo oculto após o arquivo são recusados. Não executa scripts nem escreve arquivos nessa etapa. A chave pública deve vir da instalação confiável; uma chave recebida junto do download não autentica a versão. O prazo de validade protege a aceitação de uma atualização, sem expirar uma instalação já ativa.
+
+**Estado atual:** o verificador é uma fundação testável. Download pela interface, instalação transacional, assinatura operacional das releases, recuperação de interrupções e rollback ainda precisam ser implementados e ensaiados. Não há atualização automática habilitada.
+
+O fluxo previsto é verificar compatibilidade antes do upgrade, preservar configuração/estado e uma versão anterior, aplicar a atualização oficial da base e revalidar a integração. Uma combinação desconhecida deve suspender novas decisões automáticas da integração e indicar incompatibilidade no NOC, mantendo o firewall oficial e o acesso administrativo. A expiração dos bloqueios próprios precisa funcionar mesmo durante indisponibilidade do analisador. Esses comportamentos de upgrade ainda exigem testes na VM.
+
+A Netgate alerta para incompatibilidades de pacotes externos e não oferece suporte a eles. Inclusão no catálogo oficial exige submissão e avaliação pela Netgate; este projeto ainda não tem essa aprovação. Referências: [preparação para upgrade](https://docs.netgate.com/pfsense/en/latest/install/upgrade-guide-prepare.html), [desenvolvimento de pacotes](https://docs.netgate.com/pfsense/en/latest/development/develop-packages.html).
+
+Na consulta de 09/12/2026 UTC, a [tabela oficial](https://docs.netgate.com/pfsense/en/latest/releases/versions.html) ainda marca 26.10 como futura, sem data definida. As [notas dessa versão](https://docs.netgate.com/pfsense/en/latest/releases/26-10.html) anunciam a unificação das edições e migração para pkgbase, com atualizações menores pela GUI. Isso reforça a separação entre base e integração; não constitui compatibilidade testada com 26.10. O laboratório atual continua em CE 2.9.2.

@@ -19,3 +19,7 @@ Versões upstream servem para triagem; backports precisam de comprovação. A VM
 A revisão do NOC corrigiu a liberação antiga que contornava a revisão do operador, acrescentou reconferência do backend antes das respostas RPC e unificou respostas em até 1 MiB. Os testes cobrem falhas, replay, revisões, restauração e nova suspeita.
 
 O gateway passou lint de cinco arquivos e 35 verificações no PHP da VM. **Esses contratos usam stubs de privilégios e não provam autenticação/CSRF nativos.** Controlador, armazenamento, transporte e frontend estão preparados; daemon e conexão operacional NOC→PF ainda faltam.
+
+Validação adicional: o webConfigurator real passou 28 verificações de autenticação nativa, privilégios e CSRF, incluindo logout e remoção dos usuários temporários. O NOC→PF de laboratório passou bloqueio/liberação com pacotes reais e releitura do diário. Essas provas não substituem a validação do adaptador persistente, do coletor de produção, de reinício abrupto ou do instalador offline.
+
+Revalidação de 09/12 UTC: 133 testes Go e 119 Node aprovados; scanner oficial sem achados conhecidos nos alvos FreeBSD/amd64 e Windows/amd64, com base ainda datada de 04/12. O ensaio NOC nativo passou aplicação persistente, liberação, suspeita nova, exceções, expiração e limpeza; os pacotes eram ICMPv4 sintéticos. Sessões TCP/NAT, IPv6, quarentena LAN e reinício abrupto permanecem pendentes. Ver `NOC-NATIVE-VALIDATION.json` e `SECURITY-NATIVE-2026-12-09.json`.

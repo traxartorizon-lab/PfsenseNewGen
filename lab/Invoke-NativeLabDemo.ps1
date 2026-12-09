@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -22,7 +22,7 @@ try {
  & (Join-Path $PSScriptRoot 'Invoke-LabMenu.ps1') -RunId $snapshotId -Action Snapshot
  $snapshot=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$snapshotId+'.json')) -Raw | ConvertFrom-Json
  if ($snapshot.status -ne 'captured' -or $snapshot.frameSha256 -ne $ExpectedFrameSha256) { throw 'Guest frame changed; inspect before retry.' }
- if ($Action -eq 'InspectSecurity') { $command='/bin/cat /etc/version; /usr/bin/uname -K; /usr/bin/grep -nE "ssl_early_data|^[[:space:]]*include[[:space:]]" /var/etc/nginx-webConfigurator.conf /usr/local/etc/nginx/mime.types /usr/local/etc/nginx/fastcgi_params; /usr/local/sbin/nginx -t -c /var/etc/nginx-webConfigurator.conf; /usr/local/bin/php -v | /usr/bin/head -n 1; /usr/local/sbin/nginx -v; /usr/bin/openssl version; /usr/local/sbin/pkg query "%n %v" | /usr/bin/grep -E "^(pfSense-base|pfSense-kernel|php|nginx|openssl|suricata|snort|curl|libxml2|expat) "' } elseif ($Action -eq 'CleanupLabAnchor') { $command='/sbin/pfctl -a userrules/artex_lab -F rules && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T kill && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T kill' } elseif ($Action -eq 'ExitShell') { $command='exit' } elseif ($Action -eq 'RebootGuest') { $command='/sbin/shutdown -r now' } elseif ($Action -eq 'InspectFirewall') { $command='/sbin/pfctl -sr | /usr/bin/grep anchor; /sbin/sysctl kern.features.vimage; /sbin/ifconfig -C' } elseif ($Action -eq 'InspectPFPreflight') { $command='/bin/ls -ld /var /var/run /var/run/pfsense-ligth-labpf.lock; /sbin/pfctl -a userrules/artex_lab -sr; /sbin/pfctl -a userrules/artex_lab -s Tables; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T show' } elseif ($Action -eq 'InspectLabTools') { $command='/bin/ls -ld /sbin/ifconfig /usr/sbin/jail /usr/sbin/jexec /usr/sbin/jls /sbin/ping /sbin/sysctl /sbin/kldload /boot/kernel/if_epair.ko' } else {
+ if ($Action -eq 'InspectBuild') { $command='/bin/df -h /; /sbin/mount | /usr/bin/head -n 3; /bin/ls -l /usr/sbin/makefs /usr/bin/mkimg /usr/sbin/chroot; /usr/bin/grep -E "url|mirror_type" /usr/local/etc/pkg/repos/pfSense.conf' } elseif ($Action -eq 'InspectSecurity') { $command='/bin/cat /etc/version; /usr/bin/uname -K; /usr/bin/grep -nE "ssl_early_data|^[[:space:]]*include[[:space:]]" /var/etc/nginx-webConfigurator.conf /usr/local/etc/nginx/mime.types /usr/local/etc/nginx/fastcgi_params; /usr/local/sbin/nginx -t -c /var/etc/nginx-webConfigurator.conf; /usr/local/bin/php -v | /usr/bin/head -n 1; /usr/local/sbin/nginx -v; /usr/bin/openssl version; /usr/local/sbin/pkg query "%n %v" | /usr/bin/grep -E "^(pfSense-base|pfSense-kernel|php|nginx|openssl|suricata|snort|curl|libxml2|expat) "' } elseif ($Action -eq 'CleanupLabAnchor') { $command='/sbin/pfctl -a userrules/artex_lab -F rules && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T kill && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T kill' } elseif ($Action -eq 'ExitShell') { $command='exit' } elseif ($Action -eq 'RebootGuest') { $command='/sbin/shutdown -r now' } elseif ($Action -eq 'InspectFirewall') { $command='/sbin/pfctl -sr | /usr/bin/grep anchor; /sbin/sysctl kern.features.vimage; /sbin/ifconfig -C' } elseif ($Action -eq 'InspectPFPreflight') { $command='/bin/ls -ld /var /var/run /var/run/pfsense-ligth-labpf.lock; /sbin/pfctl -a userrules/artex_lab -sr; /sbin/pfctl -a userrules/artex_lab -s Tables; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T show' } elseif ($Action -eq 'InspectLabTools') { $command='/bin/ls -ld /sbin/ifconfig /usr/sbin/jail /usr/sbin/jexec /usr/sbin/jls /sbin/ping /sbin/sysctl /sbin/kldload /boot/kernel/if_epair.ko' } else {
   $build=Get-Content -LiteralPath (Join-Path $root 'artifacts\native\latest-build.json') -Raw | ConvertFrom-Json
   if ($build.status -ne 'built' -or $build.relativeDirectory -notmatch '^artifacts[\\/]native[\\/][a-f0-9]{32}$' -or $build.freebsdSha256 -notmatch '^[a-f0-9]{64}$' -or $build.manifestSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid native build record.' }
   $image=Join-Path (Join-Path $root $build.relativeDirectory) 'pfsense-ligth-native-data.iso'
@@ -34,6 +34,15 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   $body=$body.Replace('__MANIFEST__',$build.manifestSha256).Replace('__AGENT__',$build.freebsdSha256)
   if ($Action -eq 'RunGatewayChecks') {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); if mount_cd9660 -o ro /dev/cd0 "$m"; then trap "umount \"$m\" && rmdir \"$m\"" EXIT; else rmdir "$m"; exit 70; fi; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; for f in artex_noc.php artex_noc_api.php artex_noc.inc artex_noc.priv.inc tests/gateway_test.php; do /usr/local/bin/php -l "$m/source/pfsense/$f"; done; /usr/local/bin/php "$m/source/pfsense/tests/gateway_test.php"; umount "$m"; rmdir "$m"; trap - EXIT'
+  }
+  if ($Action -in @('RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks')) {
+   $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; [ "$(sha256 -q "$m/pfenforce")" = "'+$build.pfEnforceSha256+'" ] || exit 72; d=/usr/local/share/pfsense-ligth-lab; [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -f %u "$d")" = 0 ] && [ "$(stat -f %Lp "$d")" = 755 ] || exit 73; for f in pfenforce policy.json eveconf.json eve.jsonl; do [ ! -L "$d/$f" ] || exit 74; install -m 0444 -o root -g wheel "$m/$f" "$d/$f"; done; chmod 0555 "$d/pfenforce"; printf "NOC_PF_LAB_RESULT\n"; env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest; umount "$m"; rmdir "$m"; trap - EXIT'
+  }
+  if ($Action -eq 'RunNativePFChecks') {
+   $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; /bin/sh "$m/source/pfsense/tests/run-native-pf.sh"'
+  }
+  if ($Action -eq 'RunNativeAuthChecks') {
+   $body=$body.Replace('env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest;', '/usr/local/bin/php "$m/source/pfsense/install-lab.php"; /bin/sh -n "$m/source/pfsense/tests/run-native-lab.sh"; /bin/sh "$m/source/pfsense/tests/run-native-lab.sh";')
   }
   if ($Action -in @('RunLocalSourceChecks','RunAutomationChecks')) {
    if ($build.localCheckSha256 -notmatch '^[a-f0-9]{64}$' -or $build.localTestsSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Missing local source laboratory hashes.' }
@@ -53,6 +62,9 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   if ($Action -eq 'RunAutomationChecks' -and ($body.IndexOf('PF_AUTOMATION_LAB_RESULT') -lt 0 -or $body.IndexOf($build.pfEnforceSha256) -lt 0)) { throw 'PF verification command not present.' }
   $command='/bin/sh -c '+[char]39+$body.Trim()+[char]39
  }
+ if ($Action -eq 'InspectNativeRules') { $command='/sbin/pfctl -sr | /usr/bin/grep -E "ARTEX|AI_" | /usr/bin/head -n 8' }
+ if ($Action -eq 'InspectNativeRuntime') { $command='printf "%s" "{\"operation\":\"sync\"}" | /usr/bin/time -p /usr/local/bin/php /usr/local/pkg/artex_pf.php; /sbin/pfctl -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -t AI_SUSPECT_DESTS -T show' }
+ if ($Action -eq 'InspectNativeRuntime') { $command='/bin/sh -c '+[char]39+$command+[char]39 }
  $system=Get-WmiObject -Namespace 'root\virtualization\v2' -Class Msvm_ComputerSystem -Filter ("Name='"+$vm.Id.ToString()+"'") -ErrorAction Stop
  $keyboard=@($system.GetRelated('Msvm_Keyboard'))
  if ($keyboard.Count -ne 1) { throw 'Guest keyboard not unique.' }

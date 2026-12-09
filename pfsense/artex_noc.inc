@@ -176,7 +176,7 @@ function artex_noc_rpc(array $actor, string $payload): array {
         artex_noc_fail(503, 'unavailable');
     }
     $request = artex_noc_envelope($actor, $payload);
-    $deadline = microtime(true) + 2.0;
+    $deadline = microtime(true) + 7.5;
     $stream = @stream_socket_client('unix://' . ARTEX_NOC_SOCKET, $errno, $message, 2.0, STREAM_CLIENT_CONNECT);
     if ($stream === false) {
         artex_noc_fail(503, 'unavailable');

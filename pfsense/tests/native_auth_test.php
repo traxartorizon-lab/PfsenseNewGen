@@ -1,0 +1,145 @@
+<?php
+/* Native HTTPS/session/CSRF test in the isolated lab, not authentication stubs.
+ * Temporary users exist only in the native configuration, never in pw(8).
+ * Credentials and cookies remain in memory and are never printed. */
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) { exit(77); }
+require_once('/etc/inc/config.inc');
+require_once('/etc/inc/auth.inc');
+require_once('/etc/inc/priv.inc');
+if (config_get_path('interfaces/lan/ipaddr') !== '192.168.1.1' || config_get_path('system/webgui/protocol') !== 'https') {
+    throw new RuntimeException('fixed_https_lab_required');
+}
+$checks = 0;
+function verify(bool $ok, string $stage): void {
+    global $checks;
+    if (!$ok) { throw new RuntimeException($stage); }
+    $checks++;
+}
+// Pin the native webConfigurator certificate public key. The private key is
+// neither accessed nor copied; self-signed CA verification is replaced by SPKI.
+$ref = config_get_path('system/webgui/ssl-certref');
+$pin = null;
+foreach (config_get_path('cert', []) as $cert) {
+    if (($cert['refid'] ?? '') === $ref) {
+        $pem = base64_decode($cert['crt'], true);
+        $public = $pem === false ? false : openssl_pkey_get_public($pem);
+        $details = $public === false ? false : openssl_pkey_get_details($public);
+        if (is_array($details) && preg_match('/-----BEGIN PUBLIC KEY-----(.*?)-----END PUBLIC KEY-----/s', $details['key'], $m)) {
+            $der = base64_decode(preg_replace('/\s/', '', $m[1]), true);
+            if ($der !== false) { $pin = 'sha256//' . base64_encode(hash('sha256', $der, true)); }
+        }
+    }
+}
+verify(is_string($pin), 'native_certificate_missing');
+function client(): CurlHandle {
+    global $pin;
+    $c = curl_init();
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_COOKIEFILE => '',
+        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_PINNEDPUBLICKEY => $pin,
+        CURLOPT_PROXY => '', CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_REDIR_PROTOCOLS_STR => 'https']);
+    return $c;
+}
+function request(CurlHandle $c, string $path, ?array $form = null): array {
+    curl_setopt_array($c, [CURLOPT_URL => 'https://192.168.1.1' . $path, CURLOPT_POST => $form !== null,
+        CURLOPT_HTTPHEADER => str_starts_with($path, '/artex_noc_api.php') ? ['X-Requested-With: XMLHttpRequest'] : [], CURLOPT_REFERER => 'https://192.168.1.1/artex_noc.php']);
+    if ($form !== null) { curl_setopt($c, CURLOPT_POSTFIELDS, http_build_query($form)); }
+    $body = curl_exec($c);
+    if ($body === false || strlen($body) > 1048576) { throw new RuntimeException('native_https_transport'); }
+    return [(int) curl_getinfo($c, CURLINFO_RESPONSE_CODE), $body];
+}
+function csrf(string $html, bool $meta = false): string {
+    $name = $meta ? 'artex-csrf' : '__csrf_magic';
+    $attribute = $meta ? 'content' : 'value';
+    if (class_exists('DOMDocument')) {
+        $dom = new DOMDocument();
+        $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $nodes = (new DOMXPath($dom))->query('//*[@name="' . $name . '"]');
+        if ($nodes !== false && $nodes->length === 1 && $nodes[0]->hasAttribute($attribute)) {
+            return $nodes[0]->getAttribute($attribute);
+        }
+    }
+    if (!preg_match('/<(?:input|meta)\b[^>]*\bname=["\x27]' . $name . '["\x27][^>]*\b' . $attribute . '=["\x27]([^"\x27]+)["\x27]/i', $html, $m)) {
+        throw new RuntimeException('native_csrf_token_missing');
+    }
+    return html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+function decoded(array $response): array {
+    $value = json_decode($response[1], true, 64, JSON_THROW_ON_ERROR);
+    verify(is_array($value), 'json_response_required');
+    return $value;
+}
+function login(string $username, string $password): CurlHandle {
+    $c = client();
+    $get = request($c, '/index.php');
+    $result = request($c, '/index.php', ['__csrf_magic' => csrf($get[1]), 'usernamefld' => $username, 'passwordfld' => $password, 'login' => 'Sign In']);
+    verify(in_array($result[0], [200, 302], true), 'native_login_status');
+    return $c;
+}
+$prefix = 'artexlab-' . bin2hex(random_bytes(4));
+$roles = ['reader' => ['page-system-login-logout', 'page-artex-noc-read'], 'denied' => ['page-system-login-logout'], 'writer' => ['page-all']];
+$created = [];
+$credentials = [];
+$handles = [];
+$failure = null;
+$cleanupVerified = false;
+try {
+    $users = config_get_path('system/user', []);
+    foreach ($roles as $role => $privileges) {
+        $name = $prefix . '-' . $role;
+        foreach ($users as $user) { verify(($user['name'] ?? '') !== $name, 'temporary_user_collision'); }
+        $password = bin2hex(random_bytes(24));
+        $entry = ['name' => $name, 'uid' => (string) (41000 + count($created)), 'scope' => 'user', 'descr' => 'Temporary ARTEX native auth verification', 'bcrypt-hash' => password_hash($password, PASSWORD_BCRYPT), 'priv' => $privileges];
+        $users[] = $entry; $created[$name] = $entry['bcrypt-hash']; $credentials[$role] = [$name, $password];
+    }
+    config_set_path('system/user', $users);
+    verify(write_config('ARTEX isolated native authentication test: temporary users') !== false, 'native_user_config_write');
+    $anonymous = client(); $handles[] = $anonymous;
+    verify(request($anonymous, '/artex_noc_api.php')[0] === 401, 'anonymous_api_denied');
+    foreach ($credentials as $role => [$name, $password]) { $handles[$role] = login($name, $password); }
+    verify(request($handles['denied'], '/artex_noc_api.php')[0] === 403, 'unprivileged_api_denied');
+    $readerPage = request($handles['reader'], '/artex_noc.php');
+    verify($readerPage[0] === 200, 'reader_page_' . $readerPage[0]);
+    $readerToken = csrf($readerPage[1], true);
+    verify(str_contains($readerPage[1], 'name="artex-can-write" content="false"'), 'reader_write_controls_disabled');
+    $readerSnapshot = request($handles['reader'], '/artex_noc_api.php');
+    verify($readerSnapshot[0] === 200 && decoded($readerSnapshot)['ok'] === true, 'reader_native_snapshot');
+    $writerPage = request($handles['writer'], '/artex_noc.php');
+    verify($writerPage[0] === 200, 'writer_page_' . $writerPage[0]);
+    $token = csrf($writerPage[1], true);
+    $snapshot = decoded(request($handles['writer'], '/artex_noc_api.php'))['snapshot'];
+    $block = $snapshot['blocks'][0];
+    $command = ['action' => 'release_temporary', 'blockId' => $block['id'], 'expectedRevision' => $block['revision'], 'minutes' => 15, 'reason' => 'Native authorized integration test', 'requestId' => $prefix . '-release'];
+    $payload = json_encode($command, JSON_THROW_ON_ERROR);
+    verify(request($handles['reader'], '/artex_noc_api.php', ['__csrf_magic' => $readerToken, 'payload' => $payload])[0] === 403, 'reader_native_mutation_denied');
+    verify(in_array(request($handles['writer'], '/artex_noc_api.php', ['payload' => $payload])[0], [400, 403], true), 'missing_csrf_denied');
+    verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => 'invalid-token', 'payload' => $payload])[0] === 403, 'invalid_csrf_denied');
+    $valid = request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload]);
+    verify($valid[0] === 200 && decoded($valid)['ok'] === true, 'native_admin_release');
+    verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload])[0] === 409, 'native_replay_denied');
+    verify(request($handles['writer'], '/artex_noc_api.php?action=release_temporary')[0] === 400, 'get_mutation_denied');
+    verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => '{"action":"snapshot","action":"snapshot"}'])[0] === 400, 'duplicate_command_denied');
+    $logout = request($handles['reader'], '/index.php', ['__csrf_magic' => $readerToken, 'logout' => 'true']);
+    verify(request($handles['reader'], '/artex_noc_api.php')[0] === 401, 'native_logout_revokes_session');
+} catch (Throwable $e) { $failure = $e->getMessage(); }
+finally {
+    foreach ($handles as $c) { curl_close($c); }
+    // Re-read current configuration and remove only our exact, unchanged test
+    // entries. No account database or home directories were ever created.
+    $users = config_get_path('system/user', []);
+    $users = array_values(array_filter($users, static function (array $u) use ($created): bool {
+        $name = $u['name'] ?? '';
+        return !isset($created[$name]) || !hash_equals($created[$name], $u['bcrypt-hash'] ?? '');
+    }));
+    config_set_path('system/user', $users);
+    if (write_config('ARTEX isolated native authentication test: remove temporary users') === false) { $failure = 'temporary_user_cleanup_failed'; }
+    else {
+        $cleanupVerified = true;
+        foreach (config_get_path('system/user', []) as $u) {
+            if (isset($created[$u['name'] ?? ''])) { $cleanupVerified = false; $failure = 'temporary_user_cleanup_conflict'; }
+        }
+    }
+}
+echo json_encode(['status' => $failure === null ? 'passed' : 'failed', 'stage' => $failure, 'checks' => $checks, 'nativeHTTPS' => true, 'certificatePinned' => true, 'sessionForged' => false, 'temporaryUsersRemoved' => $cleanupVerified], JSON_THROW_ON_ERROR) . "\n";
+exit($failure === null ? 0 : 1);

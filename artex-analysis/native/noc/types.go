@@ -42,6 +42,12 @@ var (
 // the durable pending transaction is retained and must be reconciled.
 type Backend interface{ Set(Block, bool) error }
 
+// BatchVerifier checks the complete desired set once per Tick, avoiding one
+// subprocess per unchanged block on small appliances.
+type BatchVerifier interface {
+	Verify([]Block, time.Time) error
+}
+
 // Save must durably replace the complete state, or return an error. It must
 // neither retain nor modify the supplied value. Loading belongs to the gateway.
 type Store interface{ Save(State) error }
@@ -177,4 +183,5 @@ type Controller struct {
 	store   Store
 	healthy bool
 	clock   time.Time
+	mode    string
 }

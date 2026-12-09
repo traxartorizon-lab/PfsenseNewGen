@@ -15,6 +15,7 @@ const MaxEnvelope = 18 * 1024
 const MaxResponse = 1024 * 1024
 const SocketPath = "/usr/local/share/pfsense-ligth-lab/noc.sock"
 const StatePath = "/usr/local/share/pfsense-ligth-lab/noc-state.json"
+const DefenseStatePath = "/usr/local/share/pfsense-ligth-lab/noc-defense-state.json"
 
 type actor struct {
 	Name     string `json:"name"`

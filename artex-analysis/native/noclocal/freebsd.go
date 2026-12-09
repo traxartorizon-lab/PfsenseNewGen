@@ -30,10 +30,11 @@ var errLocal = errors.New("unsafe_noc_local_resource")
 const maxState = 1024 * 1024
 
 type Store struct {
-	mu     sync.Mutex
-	dir    string
-	lock   *os.File
-	closed bool
+	mu        sync.Mutex
+	dir       string
+	statePath string
+	lock      *os.File
+	closed    bool
 }
 
 func protected(path string, dir bool) (os.FileInfo, error) {
@@ -85,6 +86,14 @@ func openPrivate(path string, flags int) (*os.File, error) {
 	return f, nil
 }
 func OpenStore() (*Store, error) {
+	return openStore(StatePath)
+}
+
+func OpenDefenseStore() (*Store, error) {
+	return openStore(DefenseStatePath)
+}
+
+func openStore(statePath string) (*Store, error) {
 	if os.Geteuid() != 0 {
 		return nil, errLocal
 	}
@@ -100,7 +109,7 @@ func OpenStore() (*Store, error) {
 		lock.Close()
 		return nil, errLocal
 	}
-	return &Store{dir: dir, lock: lock}, nil
+	return &Store{dir: dir, statePath: statePath, lock: lock}, nil
 }
 func (s *Store) Load() (noc.State, error) {
 	s.mu.Lock()
@@ -108,12 +117,21 @@ func (s *Store) Load() (noc.State, error) {
 	if s.closed {
 		return noc.State{}, errLocal
 	}
-	if _, err := os.Lstat(StatePath); os.IsNotExist(err) {
+	return readState(s.statePath)
+}
+
+func ReadDefenseState() (noc.State, error) { return readState(DefenseStatePath) }
+
+func readState(statePath string) (noc.State, error) {
+	if _, err := protected(filepath.Dir(statePath), true); err != nil {
+		return noc.State{}, err
+	}
+	if _, err := os.Lstat(statePath); os.IsNotExist(err) {
 		return noc.State{Version: 1}, nil
 	} else if err != nil {
 		return noc.State{}, err
 	}
-	f, err := openPrivate(StatePath, syscall.O_RDONLY)
+	f, err := openPrivate(statePath, syscall.O_RDONLY)
 	if err != nil {
 		return noc.State{}, err
 	}
@@ -141,8 +159,8 @@ func (s *Store) Save(state noc.State) error {
 	if _, err := protected(s.dir, true); err != nil {
 		return err
 	}
-	if _, err := os.Lstat(StatePath); err == nil {
-		if _, err := protected(StatePath, false); err != nil {
+	if _, err := os.Lstat(s.statePath); err == nil {
+		if _, err := protected(s.statePath, false); err != nil {
 			return err
 		}
 	} else if !os.IsNotExist(err) {
@@ -177,7 +195,7 @@ func (s *Store) Save(state noc.State) error {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	if err = os.Rename(tmp, StatePath); err != nil {
+	if err = os.Rename(tmp, s.statePath); err != nil {
 		return err
 	}
 	renamed = true
@@ -196,6 +214,44 @@ func (s *Store) Close() error {
 	}
 	s.closed = true
 	return s.lock.Close()
+}
+
+// Only the exclusive durable-store owner may remove a dead root socket. A
+// live listener, foreign inode, link, ownership/mode change or ambiguous dial
+// error is refused. The persistent store lock is never unlinked.
+func (s *Store) PrepareSocket() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return errLocal
+	}
+	if _, err := protected(s.dir, true); err != nil {
+		return err
+	}
+	info, err := os.Lstat(SocketPath)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0600 {
+		return errLocal
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != 0 || st.Nlink != 1 {
+		return errLocal
+	}
+	c, err := net.DialTimeout("unix", SocketPath, time.Second)
+	if err == nil {
+		c.Close()
+		return errLocal
+	}
+	if !errors.Is(err, syscall.ECONNREFUSED) {
+		return errLocal
+	}
+	current, err := os.Lstat(SocketPath)
+	if err != nil || !os.SameFile(info, current) {
+		return errLocal
+	}
+	return os.Remove(SocketPath)
 }
 
 // The version/uid prefix is fixed by FreeBSD sys/sys/ucred.h XUCRED_VERSION=0.
@@ -220,7 +276,7 @@ func serveOne(c *net.UnixConn, controller *noc.Controller) {
 	if !rootPeer(c) {
 		return
 	}
-	_ = c.SetDeadline(time.Now().Add(3 * time.Second))
+	_ = c.SetDeadline(time.Now().Add(8 * time.Second))
 	reader := bufio.NewReaderSize(io.LimitReader(c, MaxEnvelope+2), MaxEnvelope+2)
 	data, err := reader.ReadBytes('\n')
 	response := Response{Error: "invalid_request"}

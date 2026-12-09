@@ -6,6 +6,11 @@ $previousEnvironment=@{}
 foreach($name in $environmentNames){$previousEnvironment[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
 try {
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+function InputSnapshot {
+ $inputs=@(& rg --files (Join-Path $root 'artex-analysis') (Join-Path $root 'pfsense') (Join-Path $root 'dashboard') (Join-Path $root 'config') (Join-Path $root 'fixtures') (Join-Path $root 'lab') -g '*.go' -g go.mod -g LICENSE -g NOTICE.md -g '*.php' -g '*.inc' -g '*.sh' -g '*.ps1' -g '*.json' -g '*.jsonl' -g '*.js' -g '*.html' -g '*.css' -g '!vm/**')
+ if($LASTEXITCODE -ne 0){throw 'Build source inventory failed'}
+ return (@($inputs|Sort-Object|ForEach-Object {([IO.Path]::GetRelativePath($root,$_))+':'+(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash}) -join "`n")
+}
 $buildId=[Guid]::NewGuid().ToString('N')
 $directory=Join-Path $root ('artifacts\native\'+$buildId)
 $stage=Join-Path $directory 'media'
@@ -19,6 +24,7 @@ Push-Location (Join-Path $root 'artex-analysis')
 try {
  & $go fmt ./...
  if($LASTEXITCODE -ne 0){throw 'go fmt failed'}
+ $inputSnapshot=InputSnapshot
  & $go test -count=1 -json ./... | Set-Content -LiteralPath (Join-Path $directory 'tests.jsonl') -Encoding utf8
  if($LASTEXITCODE -ne 0){throw 'Native tests failed'}
  & $go vet ./...
@@ -40,10 +46,12 @@ foreach($source in $copies.Keys){Copy-Item -LiteralPath (Join-Path $root $source
 $sources=@(& rg --files (Join-Path $root 'artex-analysis') -g '*.go' -g go.mod -g LICENSE -g NOTICE.md)
 if($LASTEXITCODE -ne 0){throw 'Source inventory failed'}
 foreach($source in $sources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
-$gatewaySources=@(& rg --files (Join-Path $root 'pfsense') -g '*.php' -g '*.inc')
+$gatewaySources=@(& rg --files (Join-Path $root 'pfsense') -g '*.php' -g '*.inc' -g '*.sh')
 if($LASTEXITCODE -ne 0){throw 'Gateway source inventory failed'}
 foreach($source in $gatewaySources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
+foreach($name in @('connected.html','connected.js','connected.css')){$target=Join-Path $stage ('source\dashboard\'+$name);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root ('dashboard\'+$name)) -Destination $target}
 foreach($source in @('config\lab.json','config\suricata-lab.json','fixtures\eve.synthetic.jsonl','fixtures\suspicions.jsonl','lab\Build-NativeLabMedia.ps1','lab\Attach-NativeLabMedia.ps1','lab\Invoke-NativeLabDemo.ps1','lab\Invoke-LabMenu.ps1')){$target=Join-Path $stage ('source\'+$source);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root $source) -Destination $target}
+if((InputSnapshot) -cne $inputSnapshot){throw 'Sources changed during build; do not attach or publish mixed media'}
 $files=@(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {[ordered]@{path=[IO.Path]::GetRelativePath($stage,$_.FullName).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})
 $manifest=[ordered]@{schemaVersion=1;purpose='native_simulation_lab_data_only';bootable=$false;buildId=$buildId;toolchain=(& $go version);files=$files;firewallMutationsImplemented=$false;externalModules=@();defaultNetworkCalls=$false}
 [IO.File]::WriteAllText((Join-Path $stage 'manifest.json'),($manifest | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))

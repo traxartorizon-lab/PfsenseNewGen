@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"os"
 	"strconv"
@@ -233,6 +234,20 @@ func (p *nativePipeline) analyzeFixture(ctx context.Context, now time.Time) ([]p
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--native-noc-selftest" {
+		if err := runNativeNOC(); err != nil {
+			fmt.Fprintln(os.Stderr, "native_noc_lab_failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) == 2 && (os.Args[1] == "--noc-service" || os.Args[1] == "--noc-selftest") {
+		if err := runNOC(os.Args[1] == "--noc-selftest"); err != nil {
+			fmt.Fprintln(os.Stderr, "noc_lab_failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	p := proof{Status: "failed", LabOnly: true, SyntheticObservations: true}
 	if len(os.Args) != 1 {
 		p.Reason = "arguments_forbidden"

@@ -362,9 +362,10 @@ func TestPendingReleaseCannotOverrideNewObservationAfterRestart(t *testing.T) {
 	}
 }
 
-func TestResourceCapsNeverEvictReplayOrAlerts(t *testing.T) {
+func TestBoundedReplayCacheRetainsCASProtectionAndRecovery(t *testing.T) {
 	c, k, d := fixture(t)
 	b := observe(t, c, observation(testNow, 1, "initial"), testNow)
+	oldCommand := cmd("release_temporary", b, "request-0")
 	for i := 0; i < MaxReplay; i++ {
 		s, err := c.Execute(cmd("release_temporary", b, fmt.Sprintf("request-%d", i)), admin, testNow)
 		if err != nil {
@@ -372,12 +373,12 @@ func TestResourceCapsNeverEvictReplayOrAlerts(t *testing.T) {
 		}
 		b = s.Blocks[0]
 	}
-	writes, calls := d.writes, len(k.calls)
-	if _, err := c.Execute(cmd("release_temporary", b, "overflow"), admin, testNow); !errors.Is(err, ErrCapacity) || writes != d.writes || calls != len(k.calls) {
-		t.Fatal("replay capacity did not fail closed", err)
+	if _, err := c.Execute(cmd("release_temporary", b, "overflow"), admin, testNow); err != nil || len(d.state.Replay) != MaxReplay {
+		t.Fatal("bounded replay cache disabled legitimate recovery", err)
 	}
-	if _, err := c.Execute(cmd("release_temporary", b, "request-0"), admin, testNow); !errors.Is(err, ErrReplay) {
-		t.Fatal("old replay record was evicted", err)
+	writes, calls := d.writes, len(k.calls)
+	if _, err := c.Execute(oldCommand, admin, testNow); !errors.Is(err, ErrStale) || writes != d.writes || calls != len(k.calls) {
+		t.Fatal("evicted exact command bypassed its stale CAS", err)
 	}
 	for i := uint64(2); i < MaxAudit+20; i++ {
 		b = observe(t, c, observation(testNow, i, fmt.Sprintf("event-%d", i)), testNow)

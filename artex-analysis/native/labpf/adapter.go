@@ -79,6 +79,34 @@ type Adapter struct {
 	lastNow                    time.Time
 	mode                       operationMode
 	operators                  map[string]operatorIntent
+	nativeAllowance            bool
+}
+
+// NewNativeAllowance is only for the native-rule LAB harness. Its fixed pass
+// rules do not terminate evaluation before the native floating containment.
+// Both child block tables remain empty throughout that harness.
+func NewNativeAllowance(iface string) (*Adapter, error) {
+	a, err := New(iface)
+	if err != nil {
+		return nil, err
+	}
+	main, err := a.run([]string{"-sr"}, nil)
+	if err != nil || sha256.Sum256([]byte(canonicalRules(main))) != a.mainHash {
+		return nil, errors.Join(ErrMainChanged, err, a.Cleanup())
+	}
+	a.nativeAllowance = true
+	a.mainHash = sha256.Sum256([]byte(canonicalNativeRootRules(main)))
+	return a, nil
+}
+
+// The native filter reload adds its xxh3 configuration digest as a logging label
+// on four default-deny rules. Alias persistence legitimately changes that label.
+// Normalize only this exact native label: actions, scope, order, identifiers,
+// every other label and all actual packet tags remain integrity-checked.
+var nativeDenyDigest = regexp.MustCompile(`(?m)^(block drop (?:in|out) log inet6? all label "descr=Default deny rule IPv[46]" label "tags=ruleset:)[0-9a-f]{16}(" ridentifier 100000010[3-6])$`)
+
+func canonicalNativeRootRules(data []byte) string {
+	return nativeDenyDigest.ReplaceAllString(canonicalRules(data), "${1}CONFIG_DIGEST${2}")
 }
 
 // newWithRunner is private: only the platform constructor can install the real
@@ -169,7 +197,7 @@ func (a *Adapter) emptyChild() error {
 }
 
 func (a *Adapter) rules() []byte {
-	return []byte(fmt.Sprintf(`table <%s> persist counters
+	rules := fmt.Sprintf(`table <%s> persist counters
 table <%s> persist counters
 block in log quick on %s inet proto icmp from <%s> to %s label "ARTEX_LAB_BLOCK_SOURCE"
 block out log quick on %s inet proto icmp from %s to <%s> label "ARTEX_LAB_BLOCK_DESTINATION"
@@ -181,7 +209,12 @@ pass out quick on %s inet proto icmp from %s to %s no state label "ARTEX_LAB_UPL
 `, SourceTable, DestinationTable, a.iface, SourceTable, HostIP, a.iface, HostIP, DestinationTable,
 		a.iface, ControlIP, DestinationTable,
 		a.iface, AttackerIP, ControlIP, HostIP, a.iface, HostIP, AttackerIP, ControlIP,
-		a.iface, ControlIP, AttackerIP, a.iface, ControlIP, AttackerIP))
+		a.iface, ControlIP, AttackerIP, a.iface, ControlIP, AttackerIP)
+	if a.nativeAllowance {
+		rules = strings.ReplaceAll(rules, "pass in quick ", "pass in ")
+		rules = strings.ReplaceAll(rules, "pass out quick ", "pass out ")
+	}
+	return []byte(rules)
 }
 
 func (a *Adapter) verifyMain() error {
@@ -189,7 +222,11 @@ func (a *Adapter) verifyMain() error {
 	if err != nil {
 		return err
 	}
-	if sha256.Sum256([]byte(canonicalRules(main))) != a.mainHash {
+	canonical := canonicalRules(main)
+	if a.nativeAllowance {
+		canonical = canonicalNativeRootRules(main)
+	}
+	if sha256.Sum256([]byte(canonical)) != a.mainHash {
 		return ErrMainChanged
 	}
 	return nil

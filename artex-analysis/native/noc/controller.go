@@ -18,6 +18,13 @@ func clone(s State) State {
 // New does not touch the backend. Previously applied entries are deliberately
 // unconfirmed until Tick durably journals and verifies their current intent.
 func New(initial State, backend Backend, store Store) (*Controller, error) {
+	return NewForMode(initial, backend, store, "synthetic_lab")
+}
+
+func NewForMode(initial State, backend Backend, store Store, mode string) (*Controller, error) {
+	if mode != "synthetic_lab" && mode != "defense" {
+		return nil, ErrState
+	}
 	if backend == nil || store == nil {
 		return nil, ErrState
 	}
@@ -32,7 +39,7 @@ func New(initial State, backend Backend, store Store) (*Controller, error) {
 		s.Blocks[i].Confirmed = false
 		s.Blocks[i].Status = "pending"
 	}
-	return &Controller{state: s, backend: backend, store: store, healthy: len(s.Blocks) == 0, clock: s.LastNow}, nil
+	return &Controller{state: s, backend: backend, store: store, healthy: len(s.Blocks) == 0, clock: s.LastNow, mode: mode}, nil
 }
 
 func (c *Controller) checkNow(now time.Time) error {
@@ -254,11 +261,14 @@ func (c *Controller) Execute(command Command, actor Actor, now time.Time) (Snaps
 	if b.Revision != command.ExpectedRevision {
 		return fail(ErrStale)
 	}
-	if len(c.state.Replay) >= MaxReplay {
-		return fail(ErrCapacity)
-	}
 	s := clone(c.state)
 	s.Replay = append(s.Replay, Replay{RequestID: command.RequestID, At: now.UTC()})
+	// A committed command always advances the block CAS. Its exact old body
+	// remains stale after cache eviction, so this cache must not permanently
+	// disable legitimate recovery after 128 administrator operations.
+	if len(s.Replay) > MaxReplay {
+		s.Replay = append([]Replay{}, s.Replay[len(s.Replay)-MaxReplay:]...)
+	}
 	switch command.Action {
 	case "release_temporary":
 		if !now.Before(b.ExpiresAt) || hasException(s, b) {
@@ -330,7 +340,7 @@ func (c *Controller) Tick(now time.Time) error {
 				action, reason = "resume", "temporary_release_expired"
 			}
 			err = c.begin(clone(c.state), i, status, action, "controller", reason, now)
-		} else if c.backend.Set(b, d) != nil {
+		} else if _, batched := c.backend.(BatchVerifier); !batched && c.backend.Set(b, d) != nil {
 			// Reassert and read back an unchanged durable intent as a heartbeat.
 			// A prior success is insufficient evidence of current kernel state.
 			failed := clone(c.state)
@@ -346,12 +356,29 @@ func (c *Controller) Tick(now time.Time) error {
 			first = err
 		}
 	}
+	if verifier, ok := c.backend.(BatchVerifier); ok && first == nil {
+		if verifier.Verify(append([]Block{}, c.state.Blocks...), now) != nil {
+			failed := clone(c.state)
+			for i := range failed.Blocks {
+				failed.Blocks[i].Confirmed = false
+				failed.Blocks[i].Status = "failed"
+			}
+			c.state = failed
+			first = ErrBackend
+			if c.store.Save(clone(failed)) != nil {
+				first = ErrStore
+			}
+		}
+	}
 	c.healthy = first == nil && len(c.state.Pending) == 0
 	return first
 }
 
 func (c *Controller) snapshot(now time.Time) Snapshot {
-	s := Snapshot{Mode: "synthetic_lab", Sequence: c.state.Sequence, GeneratedAt: now.UTC(), Healthy: c.healthy, Blocks: []SnapshotBlock{}, Exceptions: append([]Exception{}, c.state.Exceptions...), Audit: append([]Audit{}, c.state.Audit...), Notices: []string{"synthetic_lab_only", "trusted_local_collector", "authenticated_local_operator", "backend_confirmation_required"}}
+	s := Snapshot{Mode: c.mode, Sequence: c.state.Sequence, GeneratedAt: now.UTC(), Healthy: c.healthy, Blocks: []SnapshotBlock{}, Exceptions: append([]Exception{}, c.state.Exceptions...), Audit: append([]Audit{}, c.state.Audit...), Notices: []string{"synthetic_lab_only", "trusted_local_collector", "authenticated_local_operator", "backend_confirmation_required"}}
+	if c.mode == "defense" {
+		s.Notices[0] = "local_defense"
+	}
 	if !validTime(now) || (!c.clock.IsZero() && now.Before(c.clock)) {
 		s.Healthy = false
 	}

@@ -18,6 +18,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test('snapshot rejects oversized, malformed and duplicate records while preserving unknown status as unknown', () => {
   assert.equal(parseSnapshot(snapshot()).blocks[0].status, 'blocked');
+  assert.equal(parseSnapshot(snapshot({ mode: 'defense' })).mode, 'defense');
   assert.equal(parseSnapshot(snapshot({ blocks: [{ ...snapshot().blocks[0], status: 'new_server_state' }] })).blocks[0].status, 'new_server_state');
   for (const value of [snapshot({ blocks: Array(129).fill(snapshot().blocks[0]) }), snapshot({ exceptions: Array(129).fill({}) }),
     snapshot({ audit: Array(257).fill({}) }), snapshot({ sequence: Number.MAX_SAFE_INTEGER + 1 }), snapshot({ healthy: 'true' }),

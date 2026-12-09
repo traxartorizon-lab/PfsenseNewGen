@@ -51,7 +51,7 @@ function boundedRows(rows, maximum, mapper) {
 // Only whitelisted, bounded fields reach the view. Unknown statuses remain unknown.
 export function parseSnapshot(value) {
   const s = record(value);
-  if (s.mode !== 'synthetic_lab' || typeof s.healthy !== 'boolean' || !Number.isSafeInteger(s.sequence) || s.sequence < 0) fail('invalid_snapshot');
+  if (!['synthetic_lab', 'defense'].includes(s.mode) || typeof s.healthy !== 'boolean' || !Number.isSafeInteger(s.sequence) || s.sequence < 0) fail('invalid_snapshot');
   return Object.freeze({ mode: s.mode, healthy: s.healthy, sequence: s.sequence, generatedAt: timestamp(s.generatedAt),
     blocks: boundedRows(s.blocks, 128, b => {
       if (!Number.isSafeInteger(b.revision) || b.revision < 1) fail('invalid_snapshot');
@@ -82,7 +82,7 @@ function reasonText(value) {
 }
 function errorCode(error) { return error?.code && Object.hasOwn(ERRORS, error.code) ? error.code : 'unavailable'; }
 async function boundedFetch(fetchFn, options) {
-  const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 8000);
+  const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 12000);
   try {
     const response = await fetchFn(ENDPOINT, { ...options, signal: abort.signal });
     return { response, body: await responseObject(response) };
@@ -248,6 +248,7 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
   }
   function render() {
     const snapshot = controller.state.snapshot;
+    if (el('modeLabel')) el('modeLabel').textContent = snapshot?.mode === 'defense' ? 'Defesa local' : 'Laboratório: eventos sintéticos';
     if (snapshot) {
       el('activeCount').textContent = snapshot.blocks.filter(b => b.status === 'blocked').length;
       el('pendingCount').textContent = snapshot.blocks.filter(b => b.status === 'pending').length;

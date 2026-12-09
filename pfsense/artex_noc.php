@@ -42,5 +42,6 @@ try {
 } catch (ArtexNocError $e) {
     artex_noc_json($e->status, ['ok' => false, 'error' => $e->errorCode]);
 } catch (Throwable $e) {
+    error_log('ARTEX NOC: ' . get_class($e) . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
     artex_noc_json(503, ['ok' => false, 'error' => 'unavailable']);
 }

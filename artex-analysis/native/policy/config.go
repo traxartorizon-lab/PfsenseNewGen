@@ -18,6 +18,7 @@ const maxTimestamp int64 = 8640000000000000
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,128}$`)
 var detectorActions = map[string][]string{
+	"external_probe":         {"block_source"},
 	"external_attack":        {"block_source", "block_destination"},
 	"suspicious_destination": {"block_destination"},
 	"lan_compromise":         {"quarantine_host"},

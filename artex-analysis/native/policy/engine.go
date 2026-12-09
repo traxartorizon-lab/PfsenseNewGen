@@ -269,6 +269,12 @@ func (e *Engine) validate(event Event, channel Channel, now int64, options Optio
 		return v, errors.New("protected_infrastructure")
 	}
 	switch event.Detector {
+	case "external_probe":
+		// A denied one-way probe is evidence of received packets, not proof
+		// of the sender's identity or of a compromised LAN endpoint.
+		if !contains(e.config.WANInterfaces, event.Interface) || e.isLAN(v.subject) || !externalCandidate(v.subject) || event.PeerIP != "" || event.Attribution != "observed_packet" {
+			return v, errors.New("invalid_probe_scope")
+		}
 	case "external_attack":
 		if !contains(e.config.WANInterfaces, event.Interface) || !v.peer.IsValid() || !e.isLAN(v.peer) || e.isLAN(v.subject) || !externalCandidate(v.subject) {
 			return v, errors.New("invalid_external_source_scope")
@@ -394,6 +400,9 @@ func (e *Engine) ingest(event Event, channel Channel, now int64, options Options
 	}
 	rememberUntil := max(now, v.observed) + int64(e.config.MaxEventAgeSeconds+e.config.FutureSkewSeconds)*1000 + 1
 	ttlUntil := now + int64(e.config.TTLSeconds[event.Risk])*1000
+	if event.Detector == "external_probe" {
+		ttlUntil = min(ttlUntil, now+60000)
+	}
 	if !validTimestamp(rememberUntil) || !validTimestamp(ttlUntil) {
 		return rejected(event.ID, errors.New("invalid_expiry"))
 	}

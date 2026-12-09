@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "local_read_only_preflight_only",
+  "checkedAtUtc": "2026-12-09T14:23:00.6405373Z",
+  "sourceBuildId": "f6348ecb546f422391e5513df31e386d",
+  "edition": "CE",
+  "version": "2.9.2",
+  "arch": "amd64",
+  "kernelAbi": 1600018,
+  "php": "8.5",
+  "shellSyntax": true,
+  "configurationUnchanged": true,
+  "networkCalls": false,
+  "fullInstallationTest": false,
+  "rollbackTest": false,
+  "productionApproved": false,
+  "scriptSha256": "4dd63601a7da1593e90cd91f673cec6e4925608837aeb43b1e7334975c50ea51",
+  "proofSha256": "062b723ab301b402b3de77e7179122e9aa0e97cd95ccd0da60fb3e360b1f56a2",
+  "bootstrapSelectionChecks": 10,
+  "proof": "artifacts/noc/installer-preflight-proof.png"
+}

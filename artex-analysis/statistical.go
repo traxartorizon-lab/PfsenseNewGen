@@ -47,6 +47,21 @@ func NewStatisticalProvider() *StatisticalProvider {
 	return &StatisticalProvider{groups: make(map[uint32]moments, 4), now: time.Now}
 }
 
+// LearnNormal is a local collector channel, not a model/API response. It learns
+// only numeric sub-threshold samples and cannot modify policy or release rules.
+func (p *StatisticalProvider) LearnNormal(signal Signal) bool {
+	if p == nil || signal.SignatureID == nil || signal.Occurrences == nil {
+		return false
+	}
+	id, n := *signal.SignatureID, *signal.Occurrences
+	if id != SignalPortDiversity && id != SignalAttemptBurst || n < 1 || id == SignalPortDiversity && n >= 5 || id == SignalAttemptBurst && n >= 60 {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.score(signal) == 0
+}
+
 func (p *StatisticalProvider) score(signal Signal) int {
 	if signal.SignatureID == nil || signal.Occurrences == nil {
 		return 0

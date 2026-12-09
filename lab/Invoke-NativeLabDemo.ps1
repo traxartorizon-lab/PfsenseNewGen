@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -40,6 +40,10 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   }
   if ($Action -eq 'RunNativePFChecks') {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; /bin/sh "$m/source/pfsense/tests/run-native-pf.sh"'
+  }
+  if ($Action -in @('RunValidationSuite','RunInstallerChecks')) {
+   $testScript=if($Action -eq 'RunInstallerChecks'){'run-installer-checks.sh'}else{'run-validation-suite.sh'}
+   $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; /bin/sh "$m/source/pfsense/tests/'+$testScript+'"'
   }
   if ($Action -eq 'RunNativeAuthChecks') {
    $body=$body.Replace('env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest;', '/usr/local/bin/php "$m/source/pfsense/install-lab.php"; /bin/sh -n "$m/source/pfsense/tests/run-native-lab.sh"; /bin/sh "$m/source/pfsense/tests/run-native-lab.sh";')

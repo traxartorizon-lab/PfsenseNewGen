@@ -2,6 +2,7 @@
 package labpf
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -19,5 +20,22 @@ func TestNativeDigestNormalizationPreservesRuleIntegrity(t *testing.T) {
 	}
 	if canonicalRules([]byte(original)) == canonicalRules([]byte(changed)) {
 		t.Fatal("original LAB exact check was weakened")
+	}
+}
+
+func TestNativeMetadataRefreshDoesNotBreakAuthenticatedLabService(t *testing.T) {
+	f := modelPF()
+	f.main = `block drop in log inet all label "descr=Default deny rule IPv4" label "tags=ruleset:ca3742f7ea51ddb3" ridentifier 1000000103` + "\n" + `anchor "userrules/*" all` + "\n"
+	a, err := newWithRunner("tap0", f, func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.main = strings.Replace(f.main, "ca3742f7ea51ddb3", "57722df7976092ea", 1)
+	if err = a.VerifyUnchangedMain(); err != nil {
+		t.Fatal("legitimate native metadata refresh rejected", err)
+	}
+	f.main = strings.Replace(f.main, "block drop in", "pass in", 1)
+	if err = a.VerifyUnchangedMain(); !errors.Is(err, ErrMainChanged) {
+		t.Fatal("actual filtering change accepted", err)
 	}
 }

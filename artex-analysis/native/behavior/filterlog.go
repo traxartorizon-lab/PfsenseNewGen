@@ -12,7 +12,7 @@ import (
 )
 
 var ErrRecord = errors.New("invalid_filter_metadata")
-var iface = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,31}$`)
+var iface = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.]{0,31}$`)
 
 type Record struct {
 	Interface                   string
@@ -30,12 +30,15 @@ func ParseCSV(data string) (Record, error) {
 		return r, ErrRecord
 	}
 	f := strings.Split(data, ",")
-	if len(f) < 23 || !iface.MatchString(f[4]) || f[5] != "match" || f[6] != "block" || f[7] != "in" {
+	if len(f) < 9 || !iface.MatchString(f[4]) || f[5] != "match" || f[6] != "block" || f[7] != "in" {
 		return r, ErrRecord
 	}
 	start, proto := -1, ""
 	switch f[8] {
 	case "4":
+		if len(f) < 23 {
+			return r, ErrRecord
+		}
 		if f[13] != "0" {
 			return r, ErrRecord
 		}
@@ -45,6 +48,9 @@ func ParseCSV(data string) (Record, error) {
 			return r, ErrRecord
 		}
 	case "6":
+		if len(f) < 20 {
+			return r, ErrRecord
+		}
 		start = 14
 		proto = f[12]
 		if proto == "tcp" && f[13] != "6" || proto == "udp" && f[13] != "17" {
@@ -56,8 +62,19 @@ func ParseCSV(data string) (Record, error) {
 	if proto != "tcp" && proto != "udp" || len(f) <= start+5 {
 		return r, ErrRecord
 	}
-	if proto == "tcp" && (len(f) <= start+6 || f[start+6] != "S") {
-		return r, ErrRecord
+	if proto == "tcp" {
+		if len(f) <= start+6 {
+			return r, ErrRecord
+		}
+		switch f[start+6] {
+		case "S", "SEW", "SWE", "F", "FP", "FPU", "", "none":
+		case "A":
+			if f[start+5] != "0" {
+				return r, ErrRecord
+			}
+		default:
+			return r, ErrRecord
+		}
 	}
 	var err error
 	r.Source, err = netip.ParseAddr(f[start+1])

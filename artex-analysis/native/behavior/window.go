@@ -37,6 +37,29 @@ type Signal struct {
 
 func NewWindow() *Window { return &Window{groups: make(map[key]group)} }
 
+// Baselines supplies only sub-threshold observations to the local classifier.
+// It is separate from alert candidates and must never trigger API requests.
+func (w *Window) Baselines(at time.Time) []Signal {
+	result := []Signal{}
+	for key, g := range w.groups {
+		if g.rank != 0 {
+			continue
+		}
+		ports := map[uint16]bool{}
+		count := 0
+		for _, s := range g.samples {
+			if s.at.After(at.Add(-time.Minute)) && !s.at.After(at) {
+				count++
+				ports[s.port] = true
+			}
+		}
+		if count > 0 && count < 60 && len(ports) > 0 && len(ports) < 5 {
+			result = append(result, Signal{Source: key.ip, Interface: key.iface, SignatureID: analysis.SignalPortDiversity, Count: len(ports), ObservedAt: at}, Signal{Source: key.ip, Interface: key.iface, SignatureID: analysis.SignalAttemptBurst, Count: count, ObservedAt: at})
+		}
+	}
+	return result
+}
+
 // Add is serialized by the collector. Inputs are fresh, root-channel records;
 // receipt time alone is not sufficient authentication for arbitrary log files.
 // Bounded rolling state: at most 256 sources, 256 records/source, 60 seconds.

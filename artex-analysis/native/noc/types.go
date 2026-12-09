@@ -142,6 +142,7 @@ type Transaction struct {
 // claim of atomicity between disk and the firewall.
 type State struct {
 	Version    int           `json:"version"`
+	Mode       string        `json:"mode"`
 	Sequence   uint64        `json:"sequence"`
 	LastNow    time.Time     `json:"lastNow"`
 	Blocks     []Block       `json:"blocks"`
@@ -177,11 +178,12 @@ type Snapshot struct {
 }
 
 type Controller struct {
-	mu      sync.Mutex
-	state   State
-	backend Backend
-	store   Store
-	healthy bool
-	clock   time.Time
-	mode    string
+	mu             sync.Mutex
+	state          State
+	backend        Backend
+	store          Store
+	healthy        bool
+	clock          time.Time
+	mode           string
+	collectorReady bool
 }

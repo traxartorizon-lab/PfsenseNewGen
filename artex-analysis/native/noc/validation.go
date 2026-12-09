@@ -164,6 +164,9 @@ func validateObservation(o Observation, now time.Time) error {
 }
 
 func validateState(s State) error {
+	if s.Mode != "" && s.Mode != "synthetic_lab" && s.Mode != "defense" {
+		return ErrState
+	}
 	if s.Version != 1 || s.Sequence > MaxRevision || len(s.Blocks) > MaxBlocks || len(s.Exceptions) > MaxExceptions || len(s.Audit) > MaxAudit || len(s.Replay) > MaxReplay || len(s.Pending) > MaxBlocks || (s.Sequence > 0 && !validTime(s.LastNow)) {
 		return ErrState
 	}
@@ -172,6 +175,9 @@ func validateState(s State) error {
 	}
 	blocks := map[string]Block{}
 	for _, b := range s.Blocks {
+		if s.Mode == "defense" && b.Interface != "global" {
+			return ErrState
+		}
 		id, err := BlockID(b.Action, b.IP, b.Interface)
 		if err != nil || b.ID != id || b.Revision == 0 || b.Revision > s.Sequence || b.SourceRevision == 0 || b.Policy.Revision != b.SourceRevision || b.Action != b.Policy.Action || b.Alias != b.Policy.Alias || b.IP != b.Policy.IP || b.Alias != aliases[b.Action] || !validTime(b.ObservedAt) || !validTime(b.ExpiresAt) || !b.ExpiresAt.After(b.ObservedAt) || b.ExpiresAt.Sub(b.ObservedAt) > 24*time.Hour+5*time.Minute || !printable(b.Reason, 3, 160) {
 			return ErrState

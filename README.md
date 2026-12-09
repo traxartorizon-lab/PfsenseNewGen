@@ -4,7 +4,7 @@ Protótipo de uma política defensiva que prioriza bloquear suspeitas, conforme 
 
 **A execução padrão continua em simulação e o projeto ainda não é um pacote pfSense para produção.** Um experimento explícito de laboratório já aplicou bloqueios reais no PF, com pacotes controlados e escopo fixo; isso não habilita contenção de uma rede real. O plano declarativo **não é uma configuração importável** do pfSense.
 
-**Auditoria de 08/12:** Go 1.27.5; 121 testes Go, 119 Node e 35 verificações PHP aprovadas; `govulncheck` sem achados conhecidos nos dois alvos analisados. A revalidação PF com a nova compilação passou. Há pendências do Node e da base pfSense. [Resultados e limites](SECURITY-REVIEW.md).
+**Validação de 09/12:** Go 1.27.5; 145 testes Go e 120 Node aprovados; NOC com 31 verificações reais de autenticação/arquivos e bloqueio/liberação no PF. O instalador passou testes de recuperação, inclusive proteções de arquivos no FreeBSD. `govulncheck` não encontrou achados conhecidos nos dois alvos; sua base ainda informa 04/12. Permanecem pendências do Node e da base pfSense. [Resultados e limites](SECURITY-REVIEW.md).
 
 O protótipo conecta normalização de alertas Suricata EVE, contexto local, um componente analítico restrito derivado do ARTEX e validação das decisões. O pipeline nativo Go foi executado em **pfSense CE 2.9.2**, build `20261204-0514`: o lote histórico como `nobody` gerou cinco intenções em memória; o ensaio posterior como root confirmou aplicação e reversão reais no PF isolado. Os sinais e a resposta analítica eram sintéticos, com backend `fixture` e **zero chamadas à API**. O NOC já tem persistência e releitura do diário no laboratório; recuperação após morte do processo, sensor de produção e conector persistente ainda exigem validação. O modelo estatístico local tem testes e ainda não está ligado a um serviço de coleta real. [Agente nativo](NATIVE-AGENT.md), [lote histórico](NATIVE-VALIDATION.json) e [prova PF](PF-LAB-VALIDATION.json).
 
@@ -13,6 +13,8 @@ A leitura local verificável passou seis verificações no pfSense como `nobody`
 O [perfil High](profiles/high/README.md) reutiliza o mesmo núcleo para CPUs mais potentes e RAM a partir de 8 GiB. Seu arquivo de perfil é descritivo e ainda não configura o runtime. No PC do projeto, `pfsense high` contém o perfil e uma cópia verificada do Netgate Installer original, que exige Internet; não é um novo instalador offline. O modelo local mais complexo ainda não está implementado e exige integração e benchmarks; 8 GiB não garantem que ele caiba na memória.
 
 As atualizações oficiais da base serão preservadas; a integração terá verificação própria de compatibilidade e assinatura. [Estado da implementação e limites](UPDATES.md).
+
+A [instalação por terminal em um pfSense existente](install/README.md) está em desenvolvimento: bootstrap com assinatura fixada, pacote verificado, diário transacional, rollback e proteção contra downgrade. Nenhuma release foi aprovada para produção. A ISO offline inicializável e o ensaio completo de instalação ainda não foram concluídos.
 
 ## ARTEX como analisador de logs e decisões
 
@@ -35,9 +37,9 @@ O contexto, as evidências e os candidatos são limitados em tamanho e quantidad
 
 ## Dashboard NOC demonstrativa
 
-`dashboard/connected.*`, `pfsense/` e `native/noc`/`native/noclocal` preparam liberação de 15/30/60 minutos, exceção exata removível, revisão, diário persistido e novo bloqueio por suspeita nova. O gateway usa sessão nativa e socket local exclusivo para root. **O daemon de laboratório já confirmou operações NOC→PF e o webConfigurator passou 28 verificações reais de sessão, privilégio e CSRF. O adaptador persistente nativo e o coletor de produção continuam em validação.** A demonstração anterior permanece separada. [Gateway](pfsense/README.md).
+`dashboard/connected.*`, `pfsense/` e `native/noc`/`native/noclocal` implementam liberação de 15/30/60 minutos, exceção exata removível, revisão, diário persistido e novo bloqueio por suspeita nova. O gateway usa sessão nativa e socket local exclusivo para root. **O laboratório confirmou operações NOC→PF, persistência nativa e 31 verificações de autenticação/arquivos. Coleta contínua e ciclo de serviço de produção ainda não foram validados.** [Gateway](pfsense/README.md), [PF nativo](NOC-NATIVE-VALIDATION.json), [autenticação](NOC-AUTH-VALIDATION.json).
 
-Cada bloqueio oferece **Desbloquear**, com confirmação e motivo: liberação temporária de 15 minutos ou exceção para IP, tipo de bloqueio e interface específicos. Uma nova revisão de suspeita pode bloquear novamente durante a liberação temporária; ao terminar o prazo, o bloqueio original volta se ainda estiver vigente. A exceção permanece até remoção manual e mantém o alerta visível. A confirmação valida a revisão selecionada. A lista de exceções e a auditoria ficam somente em memória e são apagadas ao reiniciar ou recarregar a demonstração. **Os controles não estão ligados ao backend PF e ainda não possuem autenticação de operador em servidor.**
+Cada bloqueio oferece **Desbloquear**, com confirmação, motivo e revisão. Uma nova suspeita pode bloquear novamente durante a liberação temporária; a exceção permanece até remoção manual. No backend nativo, o alcance é global para aquele IP e tipo de bloqueio, em todas as interfaces, conforme informado na tela. O laboratório genérico também suporta escopos por interface. O NOC conectado persiste exceções e auditoria no diário protegido; a demonstração anterior mantém dados somente em memória e não aplica ações no PF.
 
 Abra [dashboard/index.html](dashboard/index.html) diretamente no navegador do PC. A página funciona com arquivos locais, sem instalar dependências, abrir servidor, consultar APIs ou carregar recursos de terceiros. Os quatro arquivos do diretório `dashboard` devem permanecer juntos.
 
@@ -103,7 +105,7 @@ Pop-Location
 
 ### Pipeline nativo no pfSense
 
-`lab/Build-NativeLabMedia.ps1` testa e compila os componentes nativos e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binários FreeBSD e fixtures. As verificações atuais passaram **98 testes Go, `go vet` e 109 testes Node**, incluindo 15 da dashboard. Os resultados anteriores de 60 testes Go e 103 Node permanecem históricos no [registro nativo](NATIVE-VALIDATION.json); a prova atual está em [PF-LAB-VALIDATION.json](PF-LAB-VALIDATION.json).
+`lab/Build-NativeLabMedia.ps1` testa e compila os componentes nativos e cria uma ISO de dados sem boot, contendo fontes, licença, manifesto, binários FreeBSD e fixtures. A compilação atual passou **145 testes Go e `go vet`**; a suíte Node passou **120 testes**. Os registros antigos permanecem históricos. As provas recentes estão em [NOC-NATIVE-VALIDATION.json](NOC-NATIVE-VALIDATION.json), [NOC-AUTH-VALIDATION.json](NOC-AUTH-VALIDATION.json) e [INSTALL-RECOVERY-VALIDATION.json](INSTALL-RECOVERY-VALIDATION.json).
 
 O lote histórico FreeBSD/amd64, sem CGO, executado como `nobody` (UID 65534), produziu quatro registros, nenhum rejeitado, análise `fixture` aceita e cinco intenções simuladas. A mídia e o shell foram encerrados naquela execução, conforme [NATIVE-VALIDATION.json](NATIVE-VALIDATION.json). A mídia de dados não é um instalador offline. Comandos e limites do agente estão em [NATIVE-AGENT.md](NATIVE-AGENT.md).
 

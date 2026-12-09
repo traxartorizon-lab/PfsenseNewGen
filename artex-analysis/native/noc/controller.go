@@ -28,6 +28,17 @@ func NewForMode(initial State, backend Backend, store Store, mode string) (*Cont
 	if backend == nil || store == nil {
 		return nil, ErrState
 	}
+	// Persist evidence provenance. Old laboratory journals must never become
+	// live detections merely because a new service selects defense mode.
+	if initial.Mode == "" {
+		if mode == "defense" && (initial.Sequence != 0 || len(initial.Blocks)+len(initial.Exceptions)+len(initial.Audit)+len(initial.Replay)+len(initial.Pending) != 0) {
+			return nil, ErrState
+		}
+		initial.Mode = mode
+	}
+	if initial.Mode != mode {
+		return nil, ErrState
+	}
 	if initial.Version == 0 && initial.Sequence == 0 && initial.LastNow.IsZero() && len(initial.Blocks) == 0 && len(initial.Exceptions) == 0 && len(initial.Audit) == 0 && len(initial.Replay) == 0 && len(initial.Pending) == 0 {
 		initial.Version = 1
 	}
@@ -195,6 +206,9 @@ func (c *Controller) Observe(o Observation, now time.Time) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if validateObservation(o, now) != nil {
+		return ErrObservation
+	}
+	if c.mode == "defense" && o.Interface != "global" {
 		return ErrObservation
 	}
 	if err := c.checkNow(now); err != nil {
@@ -378,6 +392,11 @@ func (c *Controller) snapshot(now time.Time) Snapshot {
 	s := Snapshot{Mode: c.mode, Sequence: c.state.Sequence, GeneratedAt: now.UTC(), Healthy: c.healthy, Blocks: []SnapshotBlock{}, Exceptions: append([]Exception{}, c.state.Exceptions...), Audit: append([]Audit{}, c.state.Audit...), Notices: []string{"synthetic_lab_only", "trusted_local_collector", "authenticated_local_operator", "backend_confirmation_required"}}
 	if c.mode == "defense" {
 		s.Notices[0] = "local_defense"
+		if c.collectorReady {
+			s.Notices = append(s.Notices, "collector_ready")
+		} else {
+			s.Notices = append(s.Notices, "collector_unavailable")
+		}
 	}
 	if !validTime(now) || (!c.clock.IsZero() && now.Before(c.clock)) {
 		s.Healthy = false
@@ -402,4 +421,12 @@ func (c *Controller) Snapshot(now time.Time) Snapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.snapshot(now)
+}
+
+// Source health is independent of kernel confirmation: an unavailable sensor
+// must not prevent an authenticated operator from releasing legitimate traffic.
+func (c *Controller) SetCollectorReady(ready bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.collectorReady = ready
 }

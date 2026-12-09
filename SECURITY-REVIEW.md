@@ -1,11 +1,11 @@
-# Auditoria de 08/12/2026
+# Revisão de segurança de 09/12/2026
 
 **A varredura do código passou; a base do laboratório ainda tem pendências.** Inventário, hashes e resultados: [SECURITY-DEPENDENCIES.json](SECURITY-DEPENDENCIES.json). Não há garantia de ausência de vulnerabilidades.
 
 - Aplicação sem módulos Go externos, pacotes npm ou Composer. PHP e bibliotecas nativas pertencem à base pfSense.
-- Go atualizado para **1.27.5**, com checksum oficial, incorporando correções de JSON/MIME/HTTP. Passaram 121 testes, vet e o ensaio de pacotes no PF isolado. [Release oficial](https://go.dev/doc/devel/release#go1.27.5).
+- Go atualizado para **1.27.5**, com checksum oficial, incorporando correções de JSON/MIME/HTTP. Passaram 145 testes, vet e o ensaio de pacotes no PF isolado. [Release oficial](https://go.dev/doc/devel/release#go1.27.5).
 - `govulncheck v1.10.0`: saída zero, nenhum registro de símbolo vulnerável em FreeBSD/amd64 e Windows/amd64. A base informou atualização em **04/12**, anterior ao boletim Go de 08/12; o compilador foi atualizado independentemente do scanner. Repetir: `./lab/Test-DependencySecurity.ps1`, com as ferramentas locais verificadas. O script não instala ferramentas e consulta `vuln.go.dev`.
-- Node local 24.23.0: checksum e Authenticode válidos; 119 testes aprovados. Aviso **HIGH** aguarda correção prevista para 09/12. O driver Node `--openai` fica bloqueado até revisão aprovada em `SECURITY-NODE.json`. Node não executa no firewall. [Boletim oficial](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+- Node local 24.23.0: checksum e Authenticode válidos; 120 testes aprovados. O boletim oficial consultado em 09/12 ainda anuncia correções **HIGH** para hoje ou logo após, sem identificar versões corrigidas. O driver Node `--openai` fica bloqueado até revisão aprovada em `SECURITY-NODE.json`. Node não executa no firewall. [Boletim oficial](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
 
 | Base observada | Pendência |
 |---|---|
@@ -18,8 +18,8 @@ Versões upstream servem para triagem; backports precisam de comprovação. A VM
 
 A revisão do NOC corrigiu a liberação antiga que contornava a revisão do operador, acrescentou reconferência do backend antes das respostas RPC e unificou respostas em até 1 MiB. Os testes cobrem falhas, replay, revisões, restauração e nova suspeita.
 
-O gateway passou lint de cinco arquivos e 35 verificações no PHP da VM. **Esses contratos usam stubs de privilégios e não provam autenticação/CSRF nativos.** Controlador, armazenamento, transporte e frontend estão preparados; daemon e conexão operacional NOC→PF ainda faltam.
+O gateway passou lint e 35 verificações de contrato no PHP da VM. Esses contratos usam stubs de privilégios; autenticação/CSRF foram verificados separadamente no webConfigurator real.
 
-Validação adicional: o webConfigurator real passou 28 verificações de autenticação nativa, privilégios e CSRF, incluindo logout e remoção dos usuários temporários. O NOC→PF de laboratório passou bloqueio/liberação com pacotes reais e releitura do diário. Essas provas não substituem a validação do adaptador persistente, do coletor de produção, de reinício abrupto ou do instalador offline.
+O webConfigurator real passou 31 verificações de autenticação nativa, privilégios, CSRF e hashes dos arquivos do painel, incluindo logout e remoção dos usuários temporários. O NOC→PF de laboratório passou bloqueio/liberação com pacotes reais, persistência nativa e releitura do diário. O instalador passou recuperação simulada por arquivo e testes de proteção/locks no FreeBSD; a instalação completa em outra VM ainda não foi ensaiada.
 
 Revalidação de 09/12 UTC: 133 testes Go e 119 Node aprovados; scanner oficial sem achados conhecidos nos alvos FreeBSD/amd64 e Windows/amd64, com base ainda datada de 04/12. O ensaio NOC nativo passou aplicação persistente, liberação, suspeita nova, exceções, expiração e limpeza; os pacotes eram ICMPv4 sintéticos. Sessões TCP/NAT, IPv6, quarentena LAN e reinício abrupto permanecem pendentes. Ver `NOC-NATIVE-VALIDATION.json` e `SECURITY-NATIVE-2026-12-09.json`.

@@ -47,12 +47,19 @@ function boundedRows(rows, maximum, mapper) {
     return row;
   }));
 }
+function boundedNotices(value) {
+  if (!Array.isArray(value) || value.length > 16) fail('invalid_snapshot');
+  const notices = value.map(n => textField(n, 128));
+  if (new Set(notices).size !== notices.length) fail('invalid_snapshot');
+  return Object.freeze(notices);
+}
 
 // Only whitelisted, bounded fields reach the view. Unknown statuses remain unknown.
 export function parseSnapshot(value) {
   const s = record(value);
   if (!['synthetic_lab', 'defense'].includes(s.mode) || typeof s.healthy !== 'boolean' || !Number.isSafeInteger(s.sequence) || s.sequence < 0) fail('invalid_snapshot');
   return Object.freeze({ mode: s.mode, healthy: s.healthy, sequence: s.sequence, generatedAt: timestamp(s.generatedAt),
+    notices: boundedNotices(s.notices ?? []),
     blocks: boundedRows(s.blocks, 128, b => {
       if (!Number.isSafeInteger(b.revision) || b.revision < 1) fail('invalid_snapshot');
       return { id: textField(b.id, 200), revision: b.revision, action: textField(b.action, 64), alias: textField(b.alias, 128, true),
@@ -249,6 +256,7 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
   function render() {
     const snapshot = controller.state.snapshot;
     if (el('modeLabel')) el('modeLabel').textContent = snapshot?.mode === 'defense' ? 'Defesa local' : 'Laboratório: eventos sintéticos';
+    if (el('sourceStatus')) el('sourceStatus').textContent = !snapshot ? 'Aguardando estado da coleta.' : snapshot.mode !== 'defense' ? 'Evidências sintéticas; sem sensor de produção.' : snapshot.notices.includes('collector_ready') ? 'Coleta local ativa.' : 'Coleta não confirmada; liberações confirmadas pelo firewall continuam disponíveis.';
     if (snapshot) {
       el('activeCount').textContent = snapshot.blocks.filter(b => b.status === 'blocked').length;
       el('pendingCount').textContent = snapshot.blocks.filter(b => b.status === 'pending').length;
@@ -257,7 +265,7 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('sequenceLabel').textContent = `SEQUÊNCIA ${snapshot.sequence}`;
       const rows = snapshot.blocks.map(block => {
         const row = make('tr');
-        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, block.interface, block.alias, 'mono');
+        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, block.interface === 'global' ? 'Global · todas as interfaces' : block.interface, block.alias, 'mono');
         cell(row, block.risk); const time = cell(row, dateLabel(block.observedAt));
         const expiry = make('span', remaining(block.expiresAt, controller.serverNow()), 'cell-secondary'); expiry.dataset.expires = block.expiresAt; time.append(expiry);
         const status = make('td'), badge = make('span', stateLabel(block.status), 'connected-status');
@@ -294,11 +302,11 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
     target = { action: kind === 'remove' ? 'remove_exception' : 'release_temporary', blockId: block.id, expectedRevision: block.revision };
     if (exception) target.exceptionId = exception.id;
     el('dialogTitle').textContent = exception ? 'Confirmar remoção da exceção' : 'Confirmar desbloqueio';
-    el('dialogScope').textContent = `${actionLabel(block.action)} · IP ${block.ip} · interface ${block.interface} · revisão ${block.revision}.`;
+    el('dialogScope').textContent = `${actionLabel(block.action)} · IP ${block.ip} · ${block.interface === 'global' ? 'escopo global: todas as interfaces' : `interface ${block.interface}`} · revisão ${block.revision}.`;
     el('modeField').hidden = !!exception; el('minutesField').hidden = !!exception;
     el('releaseMode').value = 'release_temporary'; el('releaseMinutes').value = '15'; el('commandReason').value = ''; el('dialogError').textContent = '';
     el('dialogPolicy').textContent = exception ? 'A remoção afeta somente esta exceção. A política poderá voltar a conter o IP; confira o estado confirmado pelo servidor.' :
-      'Novo risco pode bloquear novamente durante a liberação temporária. A exceção permanente vale somente para este IP, tipo e interface, e mantém os alertas visíveis.';
+      'Novo risco pode bloquear novamente durante a liberação temporária. A exceção permanente vale para este IP, tipo e escopo exibido, e mantém os alertas visíveis.';
     updateStatus(); el('commandDialog').showModal(); el('commandReason').focus();
   }
   for (const body of ['blocksBody', 'exceptionsBody']) el(body).addEventListener('click', event => {

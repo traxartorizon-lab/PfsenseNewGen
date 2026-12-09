@@ -1,5 +1,5 @@
 {
-  "reviewDate": "2026-12-08",
+  "reviewDate": "2026-12-09",
   "scope": "Simulador, normalização de EVE e host de validação do laboratório. Node.js não foi escolhido como runtime do futuro pacote pfSense.",
   "thirdPartyDependencies": [],
   "supportedDevelopmentBaselines": [
@@ -17,7 +17,7 @@
       24,
       26
     ],
-    "statusAtReview": "Correções anunciadas, ainda não publicadas; IDs e detalhes não informados no anúncio. Não tratar as versões atuais como livres dessas falhas.",
+    "statusAtReview": "Boletim oficial consultado em 09/12/2026: ainda anuncia correções para hoje ou logo após, severidade HIGH; sem versões corrigidas identificadas no boletim. Aprovação de uso em rede continua suspensa.",
     "action": "Revisar o boletim e os patches quando publicados antes de habilitar qualquer serviço ou implantação dependente de Node.js.",
     "source": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases"
   },
@@ -33,7 +33,7 @@
     "officialChecksumVerified": true,
     "pendingHighAdvisory": true,
     "version": "24.23.0",
-    "testsPassed": 119,
+    "testsPassed": 120,
     "relativeExecutable": ".tools/node-v24.23.0/node.exe"
   },
   "networkAnalysisApproved": false

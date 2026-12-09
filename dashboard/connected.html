@@ -40,6 +40,7 @@
         <span>Consulta automática a cada 2 segundos</span>
       </section>
       <p class="connected-warning" id="staleWarning" role="alert">Comandos indisponíveis até receber um estado válido e saudável.</p>
+      <p class="admin-note" id="sourceStatus" role="status">Aguardando estado da coleta.</p>
       <div class="metrics" aria-label="Resumo do estado recebido">
         <article class="metric-card"><div class="metric-heading">Bloqueios ativos</div><div class="metric-number cyan-text" id="activeCount">—</div><p class="metric-foot">Status confirmado: bloqueado</p></article>
         <article class="metric-card"><div class="metric-heading">Pendentes</div><div class="metric-number amber-text" id="pendingCount">—</div><p class="metric-foot">Aguardando confirmação</p></article>
@@ -49,7 +50,7 @@
       <p class="operation-status connected-operation" id="operationStatus" role="status" aria-live="polite">Nenhum comando enviado nesta sessão.</p>
       <section class="panel connected-panel" aria-labelledby="blocksTitle">
         <div class="panel-heading"><div><p class="eyebrow">CONTENÇÕES REGISTRADAS</p><h2 id="blocksTitle">Bloqueios e liberações</h2></div><span class="subtle-badge" id="sequenceLabel">SEQUÊNCIA —</span></div>
-        <p class="panel-description">O desbloqueio afeta somente o IP, o tipo de bloqueio e a interface escolhidos. A tabela mantém o histórico recebido.</p>
+        <p class="panel-description">O desbloqueio afeta o IP, o tipo e o escopo exibidos. Escopo global abrange todas as interfaces. A tabela mantém o histórico recebido.</p>
         <div class="table-scroll"><table><caption class="sr-only">Estado dos bloqueios no backend</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Interface / alias</th><th scope="col">Risco</th><th scope="col">Observação / validade</th><th scope="col">Estado / motivo</th><th scope="col">Ação manual</th></tr></thead><tbody id="blocksBody"></tbody></table></div>
         <p class="empty-state" id="blocksEmpty">Aguardando estado do servidor.</p>
       </section>

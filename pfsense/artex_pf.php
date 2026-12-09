@@ -6,6 +6,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || posix_geteuid() !== 0 || $argc !== 1) { exit(77); }
 ini_set('display_errors', '0');
 require_once('/etc/inc/config.inc');
+require_once('/etc/inc/functions.inc');
 require_once('/etc/inc/interfaces.inc');
 const ARTEX_PF_MARKER = 'ARTEX managed v1';
 const ARTEX_PF_SENTINEL = '127.0.0.2';
@@ -55,25 +56,54 @@ function artex_pf_in_prefix(string $ip, string $network, int $bits): bool {
     }
     return true;
 }
+function artex_pf_runtime_interfaces(array $config): array {
+    static $result = null;
+    if ($result !== null) { return $result; }
+    $result = [];
+    foreach (($config['interfaces'] ?? []) as $name => $interface) {
+        $values = [];
+        foreach (['get_interface_ip','get_interface_ipv6','get_interface_gateway','get_interface_gateway_v6','get_interface_subnet','get_interface_subnetv6'] as $getter) {
+            $values[$getter] = function_exists($getter) ? $getter($name) : null;
+        }
+        $result[$name] = $values;
+    }
+    return $result;
+}
 function artex_pf_scope(string $ip, string $action, array $config): void {
     foreach ([['0.0.0.0',8],['127.0.0.0',8],['169.254.0.0',16],['224.0.0.0',4],['240.0.0.0',4],['::',128],['::1',128],['100::',64],['fe80::',10],['ff00::',8]] as [$network,$bits]) {
         if (artex_pf_in_prefix($ip,$network,$bits)) { throw new RuntimeException('protected_address_class'); }
     }
     $lan = false;
+    $runtime = artex_pf_runtime_interfaces($config);
     foreach (($config['interfaces'] ?? []) as $name => $interface) {
+        $gateway = $interface['gateway'] ?? '';
+        $internal = $name === 'lan' || ($name !== 'wan' && ($gateway === '' || $gateway === 'none') && !in_array($interface['ipaddr'] ?? '', ['dhcp','pppoe','pptp','l2tp'], true));
         foreach ([['ipaddr','subnet'],['ipaddrv6','subnetv6']] as [$field,$mask]) {
             $address = $interface[$field] ?? '';
             if (!is_string($address) || filter_var($address, FILTER_VALIDATE_IP) === false) { continue; }
             if (inet_pton($ip) === inet_pton($address)) { throw new RuntimeException('firewall_address_protected'); }
-            if ($name !== 'wan' && isset($interface[$mask]) && artex_pf_in_prefix($ip, $address, (int)$interface[$mask])) { $lan = true; }
+            if ($internal && isset($interface[$mask]) && artex_pf_in_prefix($ip, $address, (int)$interface[$mask])) { $lan = true; }
         }
         // Include dynamic addresses, which need not appear literally in XML.
-        foreach (['get_interface_ip','get_interface_ipv6','get_interface_gateway'] as $getter) {
-            if (function_exists($getter)) {
-                $address = $getter($name);
+        foreach (['get_interface_ip','get_interface_ipv6','get_interface_gateway','get_interface_gateway_v6'] as $getter) {
+                $address = $runtime[$name][$getter] ?? null;
                 if (is_string($address) && @inet_pton(explode('%', $address, 2)[0]) === inet_pton($ip)) { throw new RuntimeException('dynamic_firewall_or_gateway_protected'); }
+        }
+        if ($internal) {
+            foreach ([['get_interface_ip','get_interface_subnet'],['get_interface_ipv6','get_interface_subnetv6']] as [$getter,$maskGetter]) {
+                $address = $runtime[$name][$getter] ?? null; $bits = $runtime[$name][$maskGetter] ?? null;
+                if (is_string($address) && filter_var($address, FILTER_VALIDATE_IP) !== false && is_numeric($bits) && artex_pf_in_prefix($ip,$address,(int)$bits)) { $lan = true; }
             }
         }
+    }
+    foreach ((array)($config['gateways']['gateway_item'] ?? []) as $gateway) {
+        if (!is_array($gateway)) { continue; }
+        foreach (['gateway','monitor'] as $field) {
+            if (is_string($gateway[$field] ?? null) && @inet_pton($gateway[$field]) === inet_pton($ip)) { throw new RuntimeException('configured_gateway_protected'); }
+        }
+    }
+    foreach ((array)($config['virtualip']['vip'] ?? []) as $vip) {
+        if (is_array($vip) && is_string($vip['subnet'] ?? null) && @inet_pton($vip['subnet']) === inet_pton($ip)) { throw new RuntimeException('virtual_firewall_address_protected'); }
     }
     foreach (($config['system']['dnsserver'] ?? []) as $dns) {
         if (is_string($dns) && @inet_pton($dns) === inet_pton($ip)) { throw new RuntimeException('dns_server_protected'); }
@@ -92,10 +122,10 @@ function artex_pf_wanted(array $config): array {
         $action = $block['action'] ?? '';
         if (!isset(ARTEX_PF_ALIASES[$action]) || ($block['alias'] ?? '') !== ARTEX_PF_ALIASES[$action] || !is_bool($block['desired'] ?? null)) { throw new RuntimeException('invalid_state_scope'); }
         if (!$block['desired']) { continue; }
-        $ip = artex_pf_address($block['ip']);
-        artex_pf_scope($ip, $action, $config);
         $expires = preg_replace('/(\.\d{6})\d+(?=Z|[+-])/', '$1', $block['expiresAt'] ?? '');
         if (!is_string($expires) || strlen($expires) > 35 || (float)(new DateTimeImmutable($expires))->format('U.u') <= microtime(true)) { continue; }
+        $ip = artex_pf_address($block['ip']);
+        artex_pf_scope($ip, $action, $config);
         $wanted[ARTEX_PF_ALIASES[$action]][] = $ip;
         if (($block['confirmed'] ?? false) !== true) { $GLOBALS['artex_pf_invalidation'][$ip] = true; }
     }
@@ -107,7 +137,9 @@ function artex_pf_rules(): array {
     $definitions = [['source','in','AI_SUSPECT_SOURCES',null],['destination','in',null,'AI_SUSPECT_DESTS'],['quarantine-source','in','AI_QUARANTINE',null],['quarantine-destination','out',null,'AI_QUARANTINE']];
     $rules = [];
     foreach ($definitions as $i => [$name,$direction,$from,$to]) {
-        $rules[] = ['type'=>'block','interface'=>'any','ipprotocol'=>'inet46','direction'=>$direction,'floating'=>'yes','quick'=>'yes','log'=>'',
+        // Quiet established mitigations avoid a per-packet log storm on small
+        // appliances. Detection/expiry/operator actions retain their own audit.
+        $rules[] = ['type'=>'block','interface'=>'any','ipprotocol'=>'inet46','direction'=>$direction,'floating'=>'yes','quick'=>'yes',
             'source'=>$from === null ? ['any'=>''] : ['address'=>$from], 'destination'=>$to === null ? ['any'=>''] : ['address'=>$to],
             'descr'=>ARTEX_PF_MARKER . ' ' . $name, 'tracker'=>(string)(1900010101+$i)];
     }
@@ -129,12 +161,11 @@ function artex_pf_kernel_rules(): void {
         $found = [];
         foreach (explode("\n",$rules) as $line) {
             if (!str_contains($line,$expected['descr'].'"')) { continue; }
-            if (!preg_match('/^block\b[^\n]*\b'.$expected['direction'].'\b[^\n]*\bquick\b/',$line)) { throw new RuntimeException('managed_kernel_rule_changed'); }
             $from = isset($expected['source']['address']) ? '<'.$expected['source']['address'].'>' : 'any';
             $to = isset($expected['destination']['address']) ? '<'.$expected['destination']['address'].'>' : 'any';
-            if (!str_contains($line,'from '.$from.' to '.$to)) { throw new RuntimeException('managed_kernel_scope_changed'); }
-            if (preg_match('/\binet6\b/',$line)) { $found[6]=true; }
-            elseif (preg_match('/\binet\b/',$line)) { $found[4]=true; }
+            $pattern='~^block drop '.$expected['direction'].'(?: log)? quick (inet6?) from '.preg_quote($from,'~').' to '.preg_quote($to,'~').' label "id='.$expected['tracker'].'" label "tags=user_rule" label "descr='.preg_quote($expected['descr'],'~').'" ridentifier '.$expected['tracker'].'$~D';
+            if (!preg_match($pattern,$line,$matches)) { throw new RuntimeException('managed_kernel_scope_changed'); }
+            $found[$matches[1]==='inet6'?6:4]=true;
         }
         if (!isset($found[4],$found[6])) { throw new RuntimeException('managed_kernel_rule_missing'); }
     }

@@ -101,10 +101,16 @@ try {
     verify(request($handles['denied'], '/artex_noc_api.php')[0] === 403, 'unprivileged_api_denied');
     $readerPage = request($handles['reader'], '/artex_noc.php');
     verify($readerPage[0] === 200, 'reader_page_' . $readerPage[0]);
+    foreach (['dashboard.css','connected.css','connected.js'] as $asset) {
+        $response=request($handles['reader'],'/artex-noc/'.$asset);
+        verify($response[0]===200 && hash_equals(hash_file('sha256','/usr/local/www/artex-noc/'.$asset),hash('sha256',$response[1])), 'native_asset_'.$asset);
+    }
     $readerToken = csrf($readerPage[1], true);
     verify(str_contains($readerPage[1], 'name="artex-can-write" content="false"'), 'reader_write_controls_disabled');
     $readerSnapshot = request($handles['reader'], '/artex_noc_api.php');
-    verify($readerSnapshot[0] === 200 && decoded($readerSnapshot)['ok'] === true, 'reader_native_snapshot');
+    $readerState=decoded($readerSnapshot);
+    $safeCode=is_string($readerState['error']??null) && preg_match('/^[a-z_]{1,40}$/D',$readerState['error'])?$readerState['error']:'none';
+    verify($readerSnapshot[0] === 200 && ($readerState['ok']??false) === true, 'reader_native_snapshot_'.$readerSnapshot[0].'_'.$safeCode);
     $writerPage = request($handles['writer'], '/artex_noc.php');
     verify($writerPage[0] === 200, 'writer_page_' . $writerPage[0]);
     $token = csrf($writerPage[1], true);

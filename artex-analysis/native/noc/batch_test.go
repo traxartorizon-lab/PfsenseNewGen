@@ -28,7 +28,9 @@ func TestBatchHeartbeatChecksAllStateWithoutRepeatingSubprocessEffects(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	block := observe(t, c, observation(testNow, 1, "native-event"), testNow)
+	o := observation(testNow, 1, "native-event")
+	o.Interface = "global"
+	block := observe(t, c, o, testNow)
 	calls := len(b.calls)
 	if err = c.Tick(testNow.Add(time.Second)); err != nil || len(b.calls) != calls || b.verifications != 1 || c.Snapshot(testNow.Add(time.Second)).Mode != "defense" {
 		t.Fatal("batch heartbeat", err)

@@ -32,14 +32,16 @@ type File struct {
 	Mode   uint32 `json:"mode"`
 }
 type Manifest struct {
-	SchemaVersion int       `json:"schemaVersion"`
-	Product       string    `json:"product"`
-	Version       string    `json:"version"`
-	Sequence      uint64    `json:"sequence"`
-	CreatedAt     time.Time `json:"createdAt"`
-	ExpiresAt     time.Time `json:"expiresAt"`
-	Targets       []Target  `json:"targets"`
-	Files         []File    `json:"files"`
+	SchemaVersion   int       `json:"schemaVersion"`
+	Product         string    `json:"product"`
+	Version         string    `json:"version"`
+	Sequence        uint64    `json:"sequence"`
+	SourceCommit    string    `json:"sourceCommit"`
+	ProductionReady bool      `json:"productionReady"`
+	CreatedAt       time.Time `json:"createdAt"`
+	ExpiresAt       time.Time `json:"expiresAt"`
+	Targets         []Target  `json:"targets"`
+	Files           []File    `json:"files"`
 }
 
 // This namespace contains only integration files. Neither a signed release nor
@@ -51,8 +53,11 @@ var permitted = map[string]uint32{
 	"pfsense/artex_noc.php": 0444, "pfsense/artex_noc_api.php": 0444,
 	"dashboard/connected.html": 0444, "dashboard/connected.js": 0444,
 	"dashboard/connected.css": 0444, "LICENSE": 0444, "NOTICE.md": 0444,
+	"dashboard/dashboard.css":  0444,
+	"pfsense/artex_config.php": 0444,
 }
 var versionPattern = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$`)
+var commitPattern = regexp.MustCompile(`^(?:[a-f0-9]{40}|[a-f0-9]{64})$`)
 
 // Verify authenticates the exact received bytes before parsing. The public key
 // must be provisioned by the operator, never accepted from the download itself.
@@ -64,6 +69,9 @@ func verifyManifest(data, signature []byte, publicKey ed25519.PublicKey, target 
 		return m, ErrRelease
 	}
 	if safejson.Decode(data, &m, MaxManifestBytes, false) != nil || m.SchemaVersion != 1 || m.Product != "artex-pfsense" || !versionPattern.MatchString(m.Version) || m.Sequence == 0 || m.Sequence <= minimumSequence || m.Sequence > 9007199254740991 {
+		return Manifest{}, ErrRelease
+	}
+	if m.SourceCommit != "" && !commitPattern.MatchString(m.SourceCommit) || m.ProductionReady && m.SourceCommit == "" {
 		return Manifest{}, ErrRelease
 	}
 	if now.Year() < 2026 || now.Year() > 2100 || m.CreatedAt.After(now.Add(5*time.Minute)) || !m.ExpiresAt.After(now) || !m.ExpiresAt.After(m.CreatedAt) || m.ExpiresAt.Sub(m.CreatedAt) > 90*24*time.Hour {

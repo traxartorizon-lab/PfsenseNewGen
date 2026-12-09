@@ -19,12 +19,23 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 test('snapshot rejects oversized, malformed and duplicate records while preserving unknown status as unknown', () => {
   assert.equal(parseSnapshot(snapshot()).blocks[0].status, 'blocked');
   assert.equal(parseSnapshot(snapshot({ mode: 'defense' })).mode, 'defense');
+  assert.deepEqual(parseSnapshot(snapshot({ notices: ['local_defense','collector_unavailable'] })).notices, ['local_defense','collector_unavailable']);
   assert.equal(parseSnapshot(snapshot({ blocks: [{ ...snapshot().blocks[0], status: 'new_server_state' }] })).blocks[0].status, 'new_server_state');
   for (const value of [snapshot({ blocks: Array(129).fill(snapshot().blocks[0]) }), snapshot({ exceptions: Array(129).fill({}) }),
     snapshot({ audit: Array(257).fill({}) }), snapshot({ sequence: Number.MAX_SAFE_INTEGER + 1 }), snapshot({ healthy: 'true' }),
     snapshot({ mode: 'production' }), snapshot({ generatedAt: 'tomorrow' }), snapshot({ blocks: [...snapshot().blocks, ...snapshot().blocks] })]) {
     assert.throws(() => parseSnapshot(value), /invalid_snapshot/);
   }
+});
+
+test('sensor outage is explicit while confirmed operator recovery stays available', async () => {
+  const { nodes, controller } = pageFixture(snapshot({ mode:'defense', notices:['local_defense','collector_unavailable'] }));
+  await settle();
+  assert.equal(nodes.modeLabel.textContent,'Defesa local');
+  assert.match(nodes.sourceStatus.textContent,/Coleta não confirmada/);
+  assert.equal(controller.writable(),true);
+  assert.throws(()=>parseSnapshot(snapshot({ notices:[{id:'injected'}] })),/invalid_snapshot/);
+  assert.throws(()=>parseSnapshot(snapshot({ notices:Array(17).fill('collector_ready') })),/invalid_snapshot/);
 });
 
 test('read-only, unhealthy, regressed and stale states cannot send a command', async () => {

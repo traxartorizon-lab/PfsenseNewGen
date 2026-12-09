@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAtUtc": "2026-12-09T14:17:20.0533512Z",
+  "sourceBuildId": "6f27c24acc5d43e6b8b5f8ca79f1db26",
+  "checks": 31,
+  "nativeHTTPS": true,
+  "certificatePinned": true,
+  "sessionForged": false,
+  "temporaryUsersRemoved": true,
+  "serviceStopped": true,
+  "mode": "synthetic_lab",
+  "nativePersistentBackendInThisTest": false,
+  "proofSha256": "79c62bf575861b40a701e26d2ab116e46abb9229d197bd1cfc317982fe5bb2c5",
+  "dashboardAssetsVerified": true,
+  "latestSuiteProof": "artifacts/noc/installer-recovery-suite-proof.png",
+  "latestSuiteProofSha256": "79c62bf575861b40a701e26d2ab116e46abb9229d197bd1cfc317982fe5bb2c5"
+}

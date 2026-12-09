@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || posix_geteuid() !
 }
 $root = dirname(__DIR__);
 $files = [
+    __DIR__ . '/artex_config.php' => '/usr/local/pkg/artex_config.php',
     __DIR__ . '/artex_pf.php' => '/usr/local/pkg/artex_pf.php',
     __DIR__ . '/artex_noc.inc' => '/usr/local/pkg/artex_noc.inc',
     __DIR__ . '/artex_noc.priv.inc' => '/usr/local/pkg/priv/artex_noc.priv.inc',
@@ -14,6 +15,7 @@ $files = [
     $root . '/dashboard/connected.html' => '/usr/local/www/artex-noc/connected.html',
     $root . '/dashboard/connected.js' => '/usr/local/www/artex-noc/connected.js',
     $root . '/dashboard/connected.css' => '/usr/local/www/artex-noc/connected.css',
+    $root . '/dashboard/dashboard.css' => '/usr/local/www/artex-noc/dashboard.css',
 ];
 function trustedDirectory(string $path): void {
     $current = '';

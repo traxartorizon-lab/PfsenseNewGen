@@ -7,7 +7,7 @@ foreach($name in $environmentNames){$previousEnvironment[$name]=[Environment]::G
 try {
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 function InputSnapshot {
- $inputs=@(& rg --files (Join-Path $root 'artex-analysis') (Join-Path $root 'pfsense') (Join-Path $root 'dashboard') (Join-Path $root 'config') (Join-Path $root 'fixtures') (Join-Path $root 'lab') -g '*.go' -g go.mod -g LICENSE -g NOTICE.md -g '*.php' -g '*.inc' -g '*.sh' -g '*.ps1' -g '*.json' -g '*.jsonl' -g '*.js' -g '*.html' -g '*.css' -g '!vm/**')
+ $inputs=@(& rg --files (Join-Path $root 'artex-analysis') (Join-Path $root 'pfsense') (Join-Path $root 'dashboard') (Join-Path $root 'config') (Join-Path $root 'fixtures') (Join-Path $root 'lab') (Join-Path $root 'install') -g '*.go' -g go.mod -g LICENSE -g NOTICE.md -g '*.php' -g '*.inc' -g '*.sh' -g '*.ps1' -g '*.json' -g '*.jsonl' -g '*.js' -g '*.html' -g '*.css' -g '*.pub' -g '!vm/**')
  if($LASTEXITCODE -ne 0){throw 'Build source inventory failed'}
  return (@($inputs|Sort-Object|ForEach-Object {([IO.Path]::GetRelativePath($root,$_))+':'+(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash}) -join "`n")
 }
@@ -38,8 +38,12 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Local source laboratory verifier build failed'}
  & $go build -trimpath -o (Join-Path $stage 'pfenforce') ./cmd/artex-lab-enforce
  if($LASTEXITCODE -ne 0){throw 'PF laboratory verifier build failed'}
+ & $go build -trimpath -o (Join-Path $stage 'artexd') ./cmd/artexd
+ if($LASTEXITCODE -ne 0){throw 'Native runtime build failed'}
  & $go test -c -trimpath -o (Join-Path $stage 'localtests') ./native/localinput
  if($LASTEXITCODE -ne 0){throw 'FreeBSD local source test build failed'}
+ & $go test -c -trimpath -o (Join-Path $stage 'updatetests') ./native/update
+ if($LASTEXITCODE -ne 0){throw 'FreeBSD integration installer test build failed'}
 } finally {Pop-Location}
 $copies=@{'config\lab.json'='policy.json';'config\suricata-lab.json'='eveconf.json';'fixtures\eve.synthetic.jsonl'='eve.jsonl';'artex-analysis\LICENSE'='LICENSE';'artex-analysis\NOTICE.md'='NOTICE.md'}
 foreach($source in $copies.Keys){Copy-Item -LiteralPath (Join-Path $root $source) -Destination (Join-Path $stage $copies[$source])}
@@ -49,7 +53,10 @@ foreach($source in $sources){$relative=[IO.Path]::GetRelativePath($root,$source)
 $gatewaySources=@(& rg --files (Join-Path $root 'pfsense') -g '*.php' -g '*.inc' -g '*.sh')
 if($LASTEXITCODE -ne 0){throw 'Gateway source inventory failed'}
 foreach($source in $gatewaySources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
-foreach($name in @('connected.html','connected.js','connected.css')){$target=Join-Path $stage ('source\dashboard\'+$name);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root ('dashboard\'+$name)) -Destination $target}
+$installerSources=@(& rg --files (Join-Path $root 'install') -g '*.sh' -g '*.pub')
+if($LASTEXITCODE -ne 0){throw 'Installer source inventory failed'}
+foreach($source in $installerSources){$relative=[IO.Path]::GetRelativePath($root,$source);$target=Join-Path $stage ('source\'+$relative);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath $source -Destination $target}
+foreach($name in @('connected.html','connected.js','connected.css','dashboard.css')){$target=Join-Path $stage ('source\dashboard\'+$name);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root ('dashboard\'+$name)) -Destination $target}
 foreach($source in @('config\lab.json','config\suricata-lab.json','fixtures\eve.synthetic.jsonl','fixtures\suspicions.jsonl','lab\Build-NativeLabMedia.ps1','lab\Attach-NativeLabMedia.ps1','lab\Invoke-NativeLabDemo.ps1','lab\Invoke-LabMenu.ps1')){$target=Join-Path $stage ('source\'+$source);New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null;Copy-Item -LiteralPath (Join-Path $root $source) -Destination $target}
 if((InputSnapshot) -cne $inputSnapshot){throw 'Sources changed during build; do not attach or publish mixed media'}
 $files=@(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {[ordered]@{path=[IO.Path]::GetRelativePath($stage,$_.FullName).Replace('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})

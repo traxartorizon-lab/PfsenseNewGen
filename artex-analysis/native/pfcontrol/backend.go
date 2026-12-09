@@ -21,6 +21,22 @@ type Backend struct {
 
 func New() (*Backend, error) { return platformBackend() }
 
+// One native table represents an action/IP across the firewall. Never confirm
+// a scoped release while another interface record keeps that same IP blocked.
+func globalGraphSafe(blocks []noc.Block) bool {
+	for _, a := range blocks {
+		if !a.Desired {
+			continue
+		}
+		for _, b := range blocks {
+			if a.Action == b.Action && a.IP == b.IP && a.Interface != b.Interface {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (b *Backend) Set(block noc.Block, present bool) error {
 	if b == nil || b.read == nil || b.call == nil {
 		return ErrBackend
@@ -28,6 +44,9 @@ func (b *Backend) Set(block noc.Block, present bool) error {
 	state, err := b.read()
 	if err != nil {
 		return ErrBackend
+	}
+	if !globalGraphSafe(state.Blocks) {
+		return ErrScope
 	}
 	for _, stored := range state.Blocks {
 		if stored.ID != block.ID {
@@ -63,6 +82,9 @@ func (b *Backend) Verify(blocks []noc.Block, _ time.Time) error {
 	state, err := b.read()
 	if err != nil || len(state.Blocks) != len(blocks) {
 		return ErrBackend
+	}
+	if !globalGraphSafe(state.Blocks) {
+		return ErrScope
 	}
 	for i, stored := range state.Blocks {
 		block := blocks[i]

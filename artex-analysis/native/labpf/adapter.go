@@ -91,7 +91,7 @@ func NewNativeAllowance(iface string) (*Adapter, error) {
 		return nil, err
 	}
 	main, err := a.run([]string{"-sr"}, nil)
-	if err != nil || sha256.Sum256([]byte(canonicalRules(main))) != a.mainHash {
+	if err != nil || sha256.Sum256([]byte(canonicalNativeRootRules(main))) != a.mainHash {
 		return nil, errors.Join(ErrMainChanged, err, a.Cleanup())
 	}
 	a.nativeAllowance = true
@@ -123,7 +123,7 @@ func newWithRunner(iface string, r runner, guard func() error) (*Adapter, error)
 	if err != nil {
 		return nil, atStage("main_rules", err)
 	}
-	canonical := canonicalRules(main)
+	canonical := canonicalNativeRootRules(main)
 	parent := false
 	for _, line := range strings.Split(canonical, "\n") {
 		if line == `anchor "userrules/*" all` || line == `anchor "userrules/*"` {
@@ -222,10 +222,7 @@ func (a *Adapter) verifyMain() error {
 	if err != nil {
 		return err
 	}
-	canonical := canonicalRules(main)
-	if a.nativeAllowance {
-		canonical = canonicalNativeRootRules(main)
-	}
+	canonical := canonicalNativeRootRules(main)
 	if sha256.Sum256([]byte(canonical)) != a.mainHash {
 		return ErrMainChanged
 	}

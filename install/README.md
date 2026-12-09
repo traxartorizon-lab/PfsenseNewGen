@@ -4,6 +4,8 @@ O objetivo é instalar e atualizar ARTEX/NOC pelo terminal, preservando a instal
 
 `install.sh --check` faz a pré-verificação local, sem alterar configuração e sem acessar a Internet. O alvo inicial é CE 2.9.2, amd64, ABI 1600018 e PHP 8.5. Outras combinações serão adicionadas após validação.
 
+Para instalar/atualizar, o bootstrap usa os alvos exatos do manifesto assinado, permitindo acrescentar futuras versões CE aprovadas sem trocar o comando inicial. Uma combinação desconhecida não é aprovada automaticamente; sem release compatível, nenhum binário é executado. Mudanças de edição ou de formato de versão ainda exigirão revisão do bootstrap.
+
 `--install` e `--update` usam releases assinadas: chave pública fixada no bootstrap, HTTPS, limites de download e verificação do binário antes da execução. O binário verifica também o pacote completo, a combinação real CE/ABI/PHP e a sequência contra downgrade. Não usa download de script encadeado diretamente ao shell.
 
 O mecanismo transacional grava um diário privado antes de alterar arquivos, mantém a versão anterior e recusa arquivos existentes sem procedência ou modificados pelo administrador. Em uma falha, restaura somente arquivos da integração. Uma interrupção mantém um bloqueio de inicialização até a recuperação. A sequência máxima aceita permanece salva após rollback. O instalador exige exclusão mútua com o serviço; não o interrompe à força. Configuração do firewall, firmware, repositórios e regras administrativas não são substituídos por esse mecanismo.

@@ -26,9 +26,10 @@ try {
         'sourceCommit'=>str_repeat('a',64),'createdAt'=>gmdate('Y-m-d\TH:i:s\Z',$now-60),'expiresAt'=>gmdate('Y-m-d\TH:i:s\Z',$now+3600),
         'targets'=>[['edition'=>'CE','version'=>'2.9.2','arch'=>'amd64','kernelAbi'=>1600018,'phpMajorMinor'=>'8.5']],
         'files'=>[['name'=>'artexd','bytes'=>9,'mode'=>0555,'sha256'=>hash('sha256','test-only')]]];
-    foreach(['valid','unapproved','expired','future','zero_sequence','bad_source','wrong_target','duplicate_binary','invalid_date','wrong_requested_version'] as $case){
-        $m=$base;$version='latest';
+    foreach(['valid','matching_future_metadata','unapproved','expired','future','zero_sequence','bad_source','wrong_target','duplicate_binary','invalid_date','wrong_requested_version'] as $case){
+        $m=$base;$version='latest';$release='2.9.2';
         switch($case){
+            case 'matching_future_metadata':$release='2.99.0';$m['targets'][0]['version']=$release;break;
             case 'unapproved':$m['productionReady']=false;break;
             case 'expired':$m['expiresAt']=gmdate('Y-m-d\TH:i:s\Z',$now-1);break;
             case 'future':$m['createdAt']=gmdate('Y-m-d\TH:i:s\Z',$now+600);break;
@@ -40,15 +41,16 @@ try {
             case 'wrong_requested_version':$version='0.2.0';break;
         }
         file_put_contents($dir.'/manifest.json',json_encode($m,JSON_THROW_ON_ERROR));
-        $process=proc_open(['/usr/local/bin/php','-d','memory_limit=512M',$dir.'/validator.php',$dir.'/manifest.json','2.9.2','1600018','8.5','install',$version],
+        $process=proc_open(['/usr/local/bin/php','-d','memory_limit=512M',$dir.'/validator.php',$dir.'/manifest.json',$release,'1600018','8.5','install',$version],
             [0=>['file','/dev/null','r'],1=>['file',$dir.'/stdout','w'],2=>['file',$dir.'/stderr','w']],$pipes,'/',
             ['PATH'=>'/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin','LC_ALL'=>'C'],['bypass_shell'=>true]);
         if(!is_resource($process)){throw new RuntimeException('validator_start_failed');}
         $deadline=microtime(true)+5.0;
         do {$status=proc_get_status($process);if(!$status['running']){break;}if(microtime(true)>$deadline){proc_terminate($process,9);proc_close($process);throw new RuntimeException('validator_timeout');}usleep(1000);} while(true);
         proc_close($process);
-        if(($status['exitcode']===0)!==($case==='valid')){throw new RuntimeException('validator_case_failed:'.$case);}
-        if($case==='valid' && file_get_contents($dir.'/stdout')!=="0.1.0\n".hash('sha256','test-only')."\n9\n"){throw new RuntimeException('selection_differs');}
+        $accepted=in_array($case,['valid','matching_future_metadata'],true);
+        if(($status['exitcode']===0)!==$accepted){throw new RuntimeException('validator_case_failed:'.$case);}
+        if($accepted && file_get_contents($dir.'/stdout')!=="0.1.0\n".hash('sha256','test-only')."\n9\n"){throw new RuntimeException('selection_differs');}
         $checks++;
     }
     echo json_encode(['bootstrapSelectionChecks'=>$checks,'networkCalls'=>false,'installationApplied'=>false],JSON_THROW_ON_ERROR)."\n";

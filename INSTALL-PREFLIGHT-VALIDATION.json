@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "status": "passed",
   "scope": "local_read_only_preflight_only",
-  "checkedAtUtc": "2026-12-09T14:23:00.6405373Z",
-  "sourceBuildId": "f6348ecb546f422391e5513df31e386d",
+  "checkedAtUtc": "2026-12-09T18:50:51.7477126Z",
+  "sourceBuildId": "a2a6827f5d0844a1950b346376898194",
   "edition": "CE",
   "version": "2.9.2",
   "arch": "amd64",
@@ -15,8 +15,10 @@
   "fullInstallationTest": false,
   "rollbackTest": false,
   "productionApproved": false,
-  "scriptSha256": "4dd63601a7da1593e90cd91f673cec6e4925608837aeb43b1e7334975c50ea51",
-  "proofSha256": "062b723ab301b402b3de77e7179122e9aa0e97cd95ccd0da60fb3e360b1f56a2",
-  "bootstrapSelectionChecks": 10,
-  "proof": "artifacts/noc/installer-preflight-proof.png"
+  "scriptSha256": "69251ed11ed7d5a75fb3eeb008cc3a58dc13035d6240a8fd4ba5603ccd967eba",
+  "proofSha256": "27d324b6e70cb8c1bdb33cb009789fbcbc83ed9f912e252ba8b90518c28f7a40",
+  "bootstrapSelectionChecks": 11,
+  "proof": "artifacts/noc/installer-matrix-proof.png",
+  "futureTargetMetadataSelectionTested": true,
+  "futurePfSenseVersionTested": false
 }

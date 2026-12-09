@@ -31,12 +31,15 @@ done
 [ -r /etc/version ] && [ -r /etc/inc/config.inc ] || fail 'Instalação pfSense não identificada.'
 [ -x /usr/local/bin/php ] || fail 'PHP nativo não encontrado.'
 release=$(/usr/bin/tr -d '\r\n' < /etc/version)
-case "$release" in 2.9.2|2.9.2-RELEASE) release=2.9.2 ;; *) fail 'Versão ainda não validada; mantenha a atualização da base pelo canal Netgate.' ;; esac
+case "$release" in *-RELEASE) release=${release%-RELEASE} ;; esac
+printf '%s\n' "$release" | /usr/bin/grep -Eq '^2\.[0-9]{1,3}\.[0-9]{1,3}$' || fail 'Edição ou formato de versão ainda não suportado.'
 abi=$(/usr/bin/uname -K)
 php=$(/usr/local/bin/php -r 'echo PHP_MAJOR_VERSION,".",PHP_MINOR_VERSION;')
-[ "$abi" = 1600018 ] && [ "$php" = 8.5 ] || fail 'ABI ou PHP ainda não validado.'
+printf '%s\n' "$abi" | /usr/bin/grep -Eq '^[1-9][0-9]{0,9}$' || fail 'ABI nativa inválida.'
+printf '%s\n' "$php" | /usr/bin/grep -Eq '^[0-9]{1,2}\.[0-9]{1,2}$' || fail 'Versão PHP inválida.'
 printf 'pfSense CE %s, amd64, ABI %s, PHP %s.\n' "$release" "$abi" "$php"
 if [ "$action" = check ]; then
+    [ "$release" = 2.9.2 ] && [ "$abi" = 1600018 ] && [ "$php" = 8.5 ] || fail 'Combinação ainda não validada localmente; instalação exige release assinada compatível. Nenhuma alteração aplicada.'
     printf 'Pré-verificação local concluída. Nenhuma configuração alterada; nenhuma conexão externa.\n'
     exit 0
 fi

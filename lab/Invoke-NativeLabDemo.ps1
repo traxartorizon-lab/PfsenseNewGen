@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectOfflineSource','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -78,6 +78,10 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
  if ($Action -eq 'InspectNativeRules') { $command='/sbin/pfctl -sr | /usr/bin/grep -E "ARTEX|AI_" | /usr/bin/head -n 8' }
  if ($Action -eq 'InspectNativeRuntime') { $command='printf "%s" "{\"operation\":\"sync\"}" | /usr/bin/time -p /usr/local/bin/php /usr/local/pkg/artex_pf.php; /sbin/pfctl -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -t AI_SUSPECT_DESTS -T show' }
  if ($Action -eq 'InspectNativeRuntime') { $command='/bin/sh -c '+[char]39+$command+[char]39 }
+ if ($Action -eq 'InspectOfflineSource') {
+  $body='set -eu; printf "OFFLINE_SOURCE_INSPECTION\n"; /bin/df -h /; for d in /conf /cf /cf/conf /conf.default; do if [ -e "$d" ] || [ -L "$d" ]; then /bin/ls -ld "$d"; fi; done; for f in /conf.default/config.xml /etc/fstab /boot/gptboot /boot/pmbr /usr/sbin/makefs /usr/bin/mkimg; do if [ -f "$f" ] && [ ! -L "$f" ]; then /usr/bin/stat -f "%N %u %Lp %l %z" "$f"; /sbin/sha256 -q "$f"; fi; done; /bin/cat /etc/fstab; /usr/bin/du -skx /bin /sbin /etc /lib /usr /boot /var; /usr/bin/grep -n -A 3 -B 3 "system_do_shell_commands(1)" /etc/rc /etc/rc.bootup /etc/rc.initial || true; printf "OFFLINE_INSPECTION_DONE\n"'
+  $command='/bin/sh -c '+[char]39+$body+[char]39
+ }
  $system=Get-WmiObject -Namespace 'root\virtualization\v2' -Class Msvm_ComputerSystem -Filter ("Name='"+$vm.Id.ToString()+"'") -ErrorAction Stop
  $keyboard=@($system.GetRelated('Msvm_Keyboard'))
  if ($keyboard.Count -ne 1) { throw 'Guest keyboard not unique.' }

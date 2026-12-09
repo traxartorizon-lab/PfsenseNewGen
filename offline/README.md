@@ -13,3 +13,5 @@ Antes da captura, o template precisa remover credenciais, certificados, chaves S
 O instalador deve verificar toda a imagem comprimida e descomprimida antes da escrita, excluir a mídia de boot dos destinos e pedir confirmação digitada com identificação do disco. São necessários verificação após escrita, boot em uma segunda VM com NICs desconectadas e teste das identidades exclusivas. Light e High usarão o mesmo núcleo, com perfil de recursos selecionado na instalação.
 
 A construção e todos esses ensaios continuam pendentes. Não usar os scripts como instalador de produção nem confundir checksums com garantia de ausência de vulnerabilidades.
+
+O [plano do construtor](BUILD-DESIGN.md) descreve a montagem de um filesystem novo, sem clonagem bruta do disco usado. A inspeção nativa necessária para concretizá-lo está disponível como ação fixa `InspectOfflineSource` no laboratório; ainda aguarda execução.

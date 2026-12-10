@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "checkedAt": "2026-12-10T00:59:26.233022Z",
-  "phase": "verified_tree_before_factory_assembly",
+  "phase": "factory_tree_assembled_before_image_validation",
   "platform": "pfSense CE 2.9.2 amd64",
   "sourceBuildId": "418684993f6847a39634c9cdce4e034f",
   "catalogSha256": "1999217eab16b02c854aaa4c6eda870045395e6742942ab232d20e4ddc71b4c6",
@@ -12,7 +12,7 @@
   "sourceProofSha256": "340b7e53ecbbbd32455d7146b114de0ba699f68926a3bda8326cdf200682b5c2",
   "windowsGoChecksPassed": 290,
   "goVetPassed": true,
-  "factoryAssemblyPassed": false,
+  "factoryAssemblyPassed": true,
   "filesystemCreated": false,
   "bootableInstallerCreated": false,
   "twoIndependentInstallationsVerified": false,
@@ -27,5 +27,42 @@
     "proofSha256": "f1c9e8cd50a12a013b327178ea2a325cf50e4233438d57865d5c6a781aac5eea",
     "everyCommandSymlinkHopChecked": true
   },
-  "installerSystemAccountsLocked": 28
+  "installerSystemAccountsLocked": 28,
+  "packageDatabaseSnapshot": {
+    "sourceBuildId": "0206cc97c24b4f97a9f2830a5b6ddb08",
+    "nativeTestPassed": true,
+    "usesSQLiteOnlineBackup": true,
+    "sourceMainDatabaseUnchanged": true,
+    "catalogVerified": true,
+    "quickCheckAndVacuumPassed": true,
+    "productionApproved": false
+  },
+  "privateDeviceValidation": {
+    "sourceBuildId": "894785b7149d4c42b7e74a5ca60608c7",
+    "nativeTestPassed": true,
+    "onlyNullZeroAndRandomVisible": true,
+    "disksHidden": true,
+    "deviceMountRemoved": true,
+    "proofSha256": "c6f0dbb53023e9319b5eae74dfe4a3144ba262954d41c777c91da0541f0efce6",
+    "productionApproved": false
+  },
+  "factoryPHPValidation": {
+    "sourceBuildId": "7888843199a945498b5cb5c6e56690d4",
+    "nativePHPModulesPassed": true,
+    "nativeFactoryConfigurationPrepared": true,
+    "interfacesDisabled": true,
+    "privateKeysPresent": false,
+    "imageCreated": false,
+    "proofSha256": "a703ceb6994fa2546ccb5c4bc7cbaf2253ea7556e66bee3008be5dfef2c5bffe"
+  },
+  "factoryAssembly": {
+    "sourceBuildId": "7888843199a945498b5cb5c6e56690d4",
+    "treeSha256": "c3016f0cd0c9c2b0cea54f4222413aee92a3d83e1db9a05d99f048b0c3c86c1c",
+    "originalSeedUnchanged": true,
+    "runtimeTemporaryFilesRemoved": true,
+    "privateDeviceMountRemoved": true,
+    "interfacesDisabled": true,
+    "imageCreated": false,
+    "proofSha256": "f860b3f54c4f545a5322bfd0030eb704a4f05516433cd18b71a71cae90468499"
+  }
 }

@@ -9,4 +9,5 @@ func Prepare() error              { return ErrSource }
 func Assemble(string) error       { return ErrSource }
 func MakeFilesystem(string) error { return ErrSource }
 func BuildLabImage(string) error  { return ErrSource }
+func ProbePHP(string) error       { return ErrSource }
 func Lock() (*os.File, error)     { return nil, ErrSource }

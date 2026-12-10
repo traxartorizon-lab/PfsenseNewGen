@@ -81,10 +81,15 @@ func chrootStage(directory, program string, input []byte, args ...string) ([]byt
 	cmd.Env = []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin", "LC_ALL=C", "HOME=/root", "OPENSSL_CONF=/dev/null"}
 	cmd.Stdin = bytes.NewReader(input)
 	var output capped
+	var diagnostic capped
 	cmd.Stdout = &output
-	cmd.Stderr = io.Discard
+	cmd.Stderr = &diagnostic
 	cmd.WaitDelay = time.Second
 	if cmd.Run() != nil || output.exceeded || output.Len() > 4096 {
+		message := strings.TrimSpace(diagnostic.String())
+		if program == "/usr/local/bin/php" && !diagnostic.exceeded && regexp.MustCompile(`^fresh_factory_configuration_refused:[a-z_]+:[A-Za-z_]+:[A-Za-z0-9_.-]+:[0-9]+$`).MatchString(message) {
+			return nil, fmt.Errorf("%w: %s", ErrSource, message)
+		}
 		return nil, ErrSource
 	}
 	return output.Bytes(), nil
@@ -199,10 +204,6 @@ func assemble(directory string, makeImage bool) error {
 	if err = snapshotPackageDB(root, prepared.CatalogSHA256); err != nil {
 		return fmt.Errorf("%w: package_database_snapshot", err)
 	}
-	checked, err := chrootStage(directory, "/usr/local/bin/sqlite3", []byte("PRAGMA trusted_schema=OFF;\nPRAGMA quick_check;\nVACUUM;\nPRAGMA quick_check;\n"), "-batch", "-bail", "/var/db/pkg/local.sqlite")
-	if err != nil || strings.TrimSpace(string(checked)) != "ok\nok" {
-		return fmt.Errorf("%w: package_database_integrity", ErrSource)
-	}
 	fmt.Fprintln(os.Stdout, "factory_locked_accounts_and_package_database_prepared")
 	// The stock template is the sole /conf.default entry in the verified catalog.
 	catalog, err := packageCatalog()
@@ -227,7 +228,7 @@ func assemble(directory string, makeImage bool) error {
 			_, matched = copyMatching(io.Discard, bytes.NewReader(factory), entry.Checksum)
 		}
 	}
-	if !matched || stageWrite(root, "conf.default/config.xml", factory, 0600) != nil || stageWrite(root, "cf/conf/config.xml", nil, 0600) != nil || root.Symlink("cf/conf", "conf") != nil {
+	if !matched || stageWrite(root, "conf.default/config.xml", factory, 0600) != nil || stageWrite(root, "cf/conf/config.xml", factory, 0600) != nil || root.Symlink("cf/conf", "conf") != nil {
 		return ErrSource
 	}
 	source := sha256.Sum256(append(append(manifestBytes, []byte(prepared.TreeSHA256)...), []byte(prepared.CatalogSHA256)...))
@@ -260,9 +261,18 @@ func assemble(directory string, makeImage bool) error {
 			return ErrSource
 		}
 	}
+	closeDevices, err := minimalDevices(directory)
+	if err != nil {
+		return fmt.Errorf("%w: private_devices", err)
+	}
+	defer closeDevices()
+	if err = preparePHP(directory, root); err != nil {
+		return fmt.Errorf("%w: native_php_setup", err)
+	}
+	fmt.Fprintln(os.Stdout, "factory_native_php_modules_prepared")
 	output, err := chrootStage(directory, "/usr/local/bin/php", nil, "-f", "/usr/local/libexec/artex-prepare.php")
 	if err != nil || strings.TrimSpace(string(output)) != "{\"factoryConfigurationPrepared\":true,\"interfacesDisabled\":true,\"privateKeysPresent\":false}" {
-		return fmt.Errorf("%w: factory_configuration", ErrSource)
+		return fmt.Errorf("%w: factory_configuration: %v", ErrSource, err)
 	}
 	// A factory reset must repeat identity generation with both interfaces down.
 	// Replace by rename, since the seed's regular files are shared read-only.
@@ -278,6 +288,14 @@ func assemble(directory string, makeImage bool) error {
 	}
 	for _, name := range []string{"etc/artex-build-stage.json", "usr/local/libexec/artex-prepare.php", "usr/local/pkg/artex_factory_config.inc"} {
 		if root.Remove(name) != nil {
+			return ErrSource
+		}
+	}
+	if err = closeDevices(); err != nil {
+		return fmt.Errorf("%w: private_device_cleanup", err)
+	}
+	for name, mode := range map[string]os.FileMode{"tmp": os.ModeSticky | 0777, "var/tmp": os.ModeSticky | 0777, "var/log": 0755} {
+		if root.RemoveAll(name) != nil || root.MkdirAll(name, mode.Perm()) != nil || root.Chmod(name, mode) != nil {
 			return ErrSource
 		}
 	}

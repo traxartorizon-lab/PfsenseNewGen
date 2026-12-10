@@ -1,7 +1,7 @@
 # One elevation, fixed source-reconstruction command, owned VM only.
 [CmdletBinding()]
 param(
- [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage')][string]$Action='RunFactoryPreparation',
+ [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe')][string]$Action='RunFactoryPreparation',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256
 )
@@ -45,6 +45,12 @@ try{
  $capture=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$captureId+'.json')) -Raw|ConvertFrom-Json
  if($capture.status -ne 'captured'){throw 'Capture failed'}
  $result=@{status='captured';sourceBuildId=$build.buildId;frameSha256=$capture.frameSha256;executionSuccessNotYetVerified=$true}
+ if($Action -eq 'RunFactoryImage'){
+  $watchId=[Guid]::NewGuid().ToString('N')
+  [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-watch.txt'),$watchId)
+  & (Join-Path $PSScriptRoot 'Watch-FactoryBuild.ps1') -RunId $watchId
+  $result.watchId=$watchId
+ }
 }catch{$result=@{status='failed';message=$_.Exception.Message}}
 [IO.File]::WriteAllText($resultPath,($result|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
 if($result.status -ne 'captured'){exit 1}

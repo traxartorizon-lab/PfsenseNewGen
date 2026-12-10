@@ -15,7 +15,7 @@ func main() {
 		}
 		return
 	}
-	valid := len(os.Args) == 2 && os.Args[1] == "--prepare-tree" || len(os.Args) == 3 && (os.Args[1] == "--assemble-lab-tree" || os.Args[1] == "--make-lab-filesystem" || os.Args[1] == "--build-lab-image")
+	valid := len(os.Args) == 2 && os.Args[1] == "--prepare-tree" || len(os.Args) == 3 && (os.Args[1] == "--assemble-lab-tree" || os.Args[1] == "--make-lab-filesystem" || os.Args[1] == "--build-lab-image" || os.Args[1] == "--probe-lab-php")
 	if !valid {
 		fmt.Fprintln(os.Stderr, "use_fixed_factory_builder_actions")
 		os.Exit(64)
@@ -26,6 +26,13 @@ func main() {
 		os.Exit(1)
 	}
 	defer lock.Close()
+	if len(os.Args) == 3 && os.Args[1] == "--probe-lab-php" {
+		if err := imagebuild.ProbePHP(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "--build-lab-image" {
 		if err := imagebuild.BuildLabImage(os.Args[2]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

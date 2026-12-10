@@ -3,7 +3,7 @@ FreeBSD guest only. It never injects desktop input or controls Windows prompts.
 Each menu key requires the digest of the previously inspected guest frame. #>
 [CmdletBinding()]
 param(
- [ValidateSet('Snapshot','PageDown','Enter','Tab','Up','Down','Escape','OpenShell')][string]$Action='Snapshot',
+ [ValidateSet('Snapshot','Status','PageDown','Enter','Tab','Up','Down','Escape','OpenShell')][string]$Action='Snapshot',
  [ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -51,6 +51,10 @@ try {
    $first=$keyboards[0].TypeKey([uint32]0x38)
    if ($first.ReturnValue -ne 0) { throw 'Guest menu selection not confirmed.' }
    $keyResult=$keyboards[0].TypeKey([uint32]0x0D)
+  } elseif($Action -eq 'Status'){
+   # FreeBSD tty status; Go's SIGINFO default is ignored, not terminating.
+   if($keyboards[0].PressKey([uint32]0x11).ReturnValue -ne 0){throw 'Guest control key not confirmed'}
+   try{$keyResult=$keyboards[0].TypeKey([uint32]0x54)}finally{$null=$keyboards[0].ReleaseKey([uint32]0x11)}
   } else { $keyResult=$keyboards[0].TypeKey([uint32]$keys[$Action]) }
   if ($keyResult.ReturnValue -ne 0) { throw 'Guest key was not confirmed; inspect a new snapshot.' }
   Start-Sleep -Milliseconds 1000

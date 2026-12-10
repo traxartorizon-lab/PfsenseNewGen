@@ -43,4 +43,19 @@ func TestNativeClonePreservesSeedAcrossAtomicReplacement(t *testing.T) {
 	if value, err := os.ReadFile(filepath.Join(stage, "alias")); err != nil || string(value) != "verified" {
 		t.Fatal("replacement_modified_shared_inode")
 	}
+	if detachGenerated(root, "alias") != nil {
+		t.Fatal("configuration_detach_failed")
+	}
+	mutated, err := root.OpenFile("alias", os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = mutated.Write([]byte("vendor-generated")); err != nil {
+		mutated.Close()
+		t.Fatal(err)
+	}
+	mutated.Close()
+	if preserved, err = TreeDigest(seed); err != nil || preserved != before {
+		t.Fatal("in_place_configuration_write_mutated_seed")
+	}
 }

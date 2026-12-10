@@ -16,8 +16,9 @@ if ($Action -ne 'Snapshot' -and [string]::IsNullOrEmpty($ExpectedFrameSha256)) {
 try {
  Import-Module Hyper-V -ErrorAction Stop
  $vm=Get-VM -Name 'PfsenseLigth-Lab' -ErrorAction Stop
- $disks=@(Get-VMHardDiskDrive -VM $vm -ErrorAction Stop)
- if ($vm.ConfigurationLocation -ne (Join-Path $PSScriptRoot 'vm\PfsenseLigth-Lab') -or $disks.Count -ne 1 -or $disks[0].Path -ne (Join-Path $PSScriptRoot 'vm\PfsenseLigth-Lab.vhdx') -or $vm.State.ToString() -ne 'Running') { throw 'Unexpected guest ownership or state.' }
+ . (Join-Path $PSScriptRoot 'Assert-OwnedLabDisks.ps1')
+ Assert-OwnedLabDisks -VM $vm -Root $projectRoot
+ if ($vm.State.ToString() -ne 'Running') { throw 'Unexpected guest state.' }
  $system=Get-WmiObject -Namespace 'root\virtualization\v2' -Class Msvm_ComputerSystem -Filter ("Name='"+$vm.Id.ToString()+"'") -ErrorAction Stop
  $settings=@($system.GetRelated('Msvm_VirtualSystemSettingData') | Where-Object VirtualSystemType -eq 'Microsoft:Hyper-V:System:Realized')
  if ($settings.Count -ne 1) { throw 'Current VM setting not unique.' }

@@ -1,7 +1,7 @@
 # One elevation, fixed source-reconstruction command, owned VM only.
 [CmdletBinding()]
 param(
- [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe')][string]$Action='RunFactoryPreparation',
+ [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport')][string]$Action='RunFactoryPreparation',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256
 )
@@ -12,8 +12,9 @@ if(Test-Path -LiteralPath $resultPath){throw 'Run ID already used'}
 try{
  Import-Module Hyper-V -ErrorAction Stop
  $vm=Get-VM -Name PfsenseLigth-Lab
- $disks=@(Get-VMHardDiskDrive -VM $vm)
- if($vm.Id.ToString() -ne '4a72e797-ec6a-4408-88e3-6937bb6fca3a' -or $vm.State.ToString() -ne 'Running' -or $vm.ConfigurationLocation -ne (Join-Path $root 'lab\vm\PfsenseLigth-Lab') -or $disks.Count -ne 1 -or $disks[0].Path -ne (Join-Path $root 'lab\vm\PfsenseLigth-Lab.vhdx')){throw 'Unexpected laboratory VM'}
+ . (Join-Path $PSScriptRoot 'Assert-OwnedLabDisks.ps1')
+ Assert-OwnedLabDisks -VM $vm -Root $root
+ if($vm.State.ToString() -ne 'Running'){throw 'Unexpected laboratory VM state'}
  $adapters=@(Get-VMNetworkAdapter -VM $vm)
  if($adapters.Count -ne 2){throw 'Unexpected topology'}
  foreach($name in @('PfsenseLigth-BuildWAN','PfsenseLigth-TestLAN')){if(@($adapters|Where-Object SwitchName -eq $name).Count -ne 1 -or (Get-VMSwitch -Name $name).SwitchType.ToString() -ne 'Private'){throw 'Private laboratory networks required'}}
@@ -45,7 +46,7 @@ try{
  $capture=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$captureId+'.json')) -Raw|ConvertFrom-Json
  if($capture.status -ne 'captured'){throw 'Capture failed'}
  $result=@{status='captured';sourceBuildId=$build.buildId;frameSha256=$capture.frameSha256;executionSuccessNotYetVerified=$true}
- if($Action -eq 'RunFactoryImage'){
+ if($Action -in @('RunFactoryImage','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport')){
   $watchId=[Guid]::NewGuid().ToString('N')
   [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-watch.txt'),$watchId)
   & (Join-Path $PSScriptRoot 'Watch-FactoryBuild.ps1') -RunId $watchId

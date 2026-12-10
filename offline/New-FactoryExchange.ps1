@@ -39,7 +39,7 @@ try{
  $partition|Format-Volume -FileSystem FAT32 -NewFileSystemLabel ARTEXBUILD -Confirm:$false|Out-Null
  Add-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $partition.PartitionNumber -AccessPath ($access+'\')
  foreach($source in $sources){$target=Join-Path $access $source.name;Copy-Item -LiteralPath $source.path -Destination $target;if((Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant() -ne $source.hash){throw 'Exchange input readback mismatch'}}
- $record=[ordered]@{schemaVersion=1;purpose='factory_artifact_exchange';exchangeId=$id;relativeDirectory=$directory.Substring($root.Length+1);diskIdentifier=$identity;gptDiskGuid=(Get-Disk -Number $disk.Number).Guid;partitionGuid=$partition.Guid;partitionNumber=$partition.PartitionNumber;volumeLabel='ARTEXBUILD';sizeBytes=8GB;vmId=$vm.Id.ToString();controllerNumber=0;controllerLocation=1;sourceFiles=@($sources|ForEach-Object{@{name=$_.name;sha256=$_.hash}});existingDisksModified=$false;productionApproved=$false}
+ $record=[ordered]@{schemaVersion=1;purpose='factory_artifact_exchange';exchangeId=$id;relativeDirectory=$directory.Substring($root.Length+1);diskIdentifier=$identity;gptDiskGuid=(Get-Disk -Number $disk.Number).Guid;partitionGuid=$partition.Guid;partitionNumber=$partition.PartitionNumber;volumeLabel='ARTEXBUILD';sizeBytes=8GB;vmId=$vm.Id.ToString();controllerNumber=0;controllerLocation=2;sourceFiles=@($sources|ForEach-Object{@{name=$_.name;sha256=$_.hash}});existingDisksModified=$false;productionApproved=$false}
  $encoded=$record|ConvertTo-Json -Depth 7
  [IO.File]::WriteAllText((Join-Path $access 'exchange.json'),$encoded,[Text.UTF8Encoding]::new($false))
  [IO.File]::WriteAllText((Join-Path $directory 'exchange.json'),$encoded,[Text.UTF8Encoding]::new($false))
@@ -48,8 +48,8 @@ try{
  if($mounted){Dismount-VHD -Path $vhdPath}
 }
 if(@(Get-VMHardDiskDrive -VM $vm).Count -ne 1 -or (Get-VHD -Path $vhdPath).Attached){throw 'Unexpected VM or exchange binding before attach'}
-Add-VMHardDiskDrive -VM $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 1 -Path $vhdPath
-$attached=@(Get-VMHardDiskDrive -VM $vm|Where-Object Path -eq $vhdPath)
-if($attached.Count -ne 1 -or $attached[0].ControllerNumber -ne 0 -or $attached[0].ControllerLocation -ne 1){throw 'Exchange attachment not confirmed'}
 [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\latest-exchange.json'),$encoded,[Text.UTF8Encoding]::new($false))
+Add-VMHardDiskDrive -VM $vm -ControllerType SCSI -ControllerNumber 0 -ControllerLocation 2 -Path $vhdPath
+$attached=@(Get-VMHardDiskDrive -VM $vm|Where-Object Path -eq $vhdPath)
+if($attached.Count -ne 1 -or $attached[0].ControllerNumber -ne 0 -or $attached[0].ControllerLocation -ne 2){throw 'Exchange attachment not confirmed'}
 @{status='attached';exchangeId=$id;existingDisksModified=$false;productionApproved=$false}|ConvertTo-Json -Compress

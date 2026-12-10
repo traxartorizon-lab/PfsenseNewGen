@@ -29,7 +29,7 @@
   },
   "scanner": {
     "schemaVersion": 1,
-    "checkedAt": "2026-12-10T12:37:59.8981762Z",
+    "checkedAt": "2026-12-10T13:50:03.4197428Z",
     "toolchain": "go version go1.27.5 windows/amd64",
     "scanner": "govulncheck v1.10.0",
     "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
@@ -37,22 +37,22 @@
     "thirdPartyJavaScriptDependencies": [],
     "targets": [
       {
-        "os": "freebsd",
-        "arch": "amd64",
-        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
-        "exitCode": 0,
         "findingRecords": 0,
+        "reportSha256": "82c9e10ba979a15505a92be5fcbcf5a9316bab2cfcd13c66999f834c808ede93",
+        "arch": "amd64",
+        "exitCode": 0,
+        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
         "passed": true,
-        "reportSha256": "82c9e10ba979a15505a92be5fcbcf5a9316bab2cfcd13c66999f834c808ede93"
+        "os": "freebsd"
       },
       {
-        "os": "windows",
-        "arch": "amd64",
-        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
-        "exitCode": 0,
         "findingRecords": 0,
+        "reportSha256": "30463afb3e1fcba476ef50831eefaf448fd42c09413e28a79568f39cc9cac4a7",
+        "arch": "amd64",
+        "exitCode": 0,
+        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
         "passed": true,
-        "reportSha256": "7346e5330c3cd9fd0a5c65861c4209b506cfc5db4c59a15dc35ed011841f8952"
+        "os": "windows"
       }
     ],
     "sourceScanPassed": true,
@@ -157,5 +157,12 @@
     "Confirmar patches/backports de OpenSSL, Expat, nginx e kernel no build alvo via canal oficial pfSense.",
     "Revisar os patches Node quando publicados, atualizar e repetir os testes antes de habilitar o driver online.",
     "Integrar o serviço NOC e validar credenciais de peer, persistência real, autorização e CSRF no webConfigurator antes de habilitar controles operacionais."
-  ]
+  ],
+  "latestSourceChecks": {
+    "productionApproved": false,
+    "freeBSDVetPassed": true,
+    "scope": "All current Go packages, including factory image verification and bounded exchange XML parsing",
+    "windowsGoFailed": 0,
+    "windowsGoPassed": 308
+  }
 }

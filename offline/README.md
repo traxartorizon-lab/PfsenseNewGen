@@ -1,17 +1,19 @@
-# Instalador offline: estado e requisitos
+# Instalador offline
 
-Ainda não existe ISO personalizada inicializável. O Netgate Installer original permanece intacto; as mídias em `artifacts/native` contêm dados de teste e não são instaladores.
+Ainda não existe ISO personalizada inicializável. A ISO original permanece intacta em Light e High. As ISOs `factory-tools.iso` são mídias de dados para o laboratório.
 
-`Export-EFIBootImage.ps1` verifica a ISO original e extrai seu boot EFI. `Capture-LabDisk.ps1` exige a VM própria desligada e um registro de template sanitizado; captura um VHD novo e confere o conteúdo descomprimido independentemente. `New-TransferMedia.ps1` prepara a transferência para o construtor FreeBSD. Os dois últimos ainda não foram executados em modo Apply. Por padrão exibem somente o plano.
+O construtor reconstruiu a base CE 2.9.2 usando o arquivo `base.txz` e arquivos conferidos contra o catálogo local de pacotes: 9.919 entradas da base, 38.645 arquivos de pacotes e nenhuma falha. A evidência está em `VALIDATION.json`. Isso não substitui a auditoria de vulnerabilidades da base.
 
-A formatação da transferência é restrita a um VHDX novo de 8 GiB. O script prova caminho, identificador, associação ao disco virtual, tamanho, ausência de partições e que o disco não é de boot/sistema antes de formatar. Nenhum disco físico existente é um destino válido.
+`Build-FactoryTools.ps1` compila as ferramentas offline com Go 1.27.5, inclui as fontes e gera manifestos de hashes. `artex-imagebuild` aceita somente ações de laboratório: preparar a árvore, montar a configuração de fábrica e criar uma imagem UFS2 nova. A montagem trabalha em uma cópia privada e confere novamente o digest da árvore original.
 
-Antes da captura, o template precisa remover credenciais, certificados, chaves SSH, usuários de testes, logs, sessões e decisões de laboratório; manter WAN/SSH desativados; e preparar geração de identidade exclusiva. A primeira inicialização deve gerar nova credencial administrativa e certificado local antes de permitir WAN. A mudança de configuração antecipada exige reinicialização para que o boot oficial releia o XML; uma falha não pode reativar WAN. A senha inicial ficará em arquivo privado acessível no console, sem impressão em relatórios ou inclusão na ISO.
+Contas vêm do arquivo original verificado, com todas as senhas bloqueadas. A configuração ativa do laboratório, homes, logs, sessões, certificados e chaves não são fontes da imagem. O banco de pacotes é copiado sob lock, exige ausência de WAL/journal e passa por verificação e compactação SQLite dentro da cópia privada.
 
-**Apenas apagar arquivos na VM utilizada não sanitiza uma imagem bruta:** blocos livres e snapshots podem reter chaves ou configurações antigas. A captura exige comprovação de sistema de arquivos novo, preenchido somente com a árvore sanitizada e a configuração de fábrica. Não pode copiar blocos livres do laboratório. O construtor dessa árvore e sua verificação ainda precisam ser implementados; nenhum registro de selagem válido foi gerado.
+A configuração de fábrica mantém as interfaces desativadas e chama o inicializador de identidade. Ele gera senha administrativa e certificado exclusivos, grava a senha em arquivo privado local e reinicia antes de prosseguir. A restauração de fábrica repete esse fluxo. A integração ARTEX permanece desativada nas imagens de laboratório.
 
-O instalador deve verificar toda a imagem comprimida e descomprimida antes da escrita, excluir a mídia de boot dos destinos e pedir confirmação digitada com identificação do disco. São necessários verificação após escrita, boot em uma segunda VM com NICs desconectadas e teste das identidades exclusivas. Light e High usarão o mesmo núcleo, com perfil de recursos selecionado na instalação.
+A criação UFS2 usa `makefs`, preserva permissões e flags via mtree, monta somente o arquivo recém-criado em disco virtual de leitura, compara a árvore e verifica a descompressão independentemente. A montagem completa, criação do filesystem e primeira inicialização ainda precisam de aprovação dos testes nativos; código implementado não significa artefato validado.
 
-A construção e todos esses ensaios continuam pendentes. Não usar os scripts como instalador de produção nem confundir checksums com garantia de ausência de vulnerabilidades.
+`New-FactoryExchange.ps1` prepara somente um VHDX novo de 8 GiB para transportar entradas e resultados do construtor. Confere identidade e vínculo do disco virtual antes da formatação. Sem `-Apply`, apenas apresenta o plano. Ainda não foi executado em modo Apply.
 
-O [plano do construtor](BUILD-DESIGN.md) descreve a montagem de um filesystem novo, sem clonagem bruta do disco usado. A inspeção nativa necessária para concretizá-lo está disponível como ação fixa `InspectOfflineSource` no laboratório; ainda aguarda execução.
+`Capture-LabDisk.ps1` e `New-TransferMedia.ps1` pertencem ao fluxo anterior, exigem selagem e não foram executados em modo Apply. Não se deve clonar o disco usado após simplesmente apagar arquivos: blocos livres e snapshots podem preservar segredos.
+
+Faltam o instalador inicializável com seleção protegida do destino, verificação após gravação, ensaios em duas instalações independentes, ativação completa do serviço ARTEX e validação de compatibilidade das atualizações oficiais. Light e High compartilharão o núcleo, com seleção do perfil na instalação.

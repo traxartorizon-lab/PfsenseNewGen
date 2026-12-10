@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-10T00:59:26.233022Z",
+  "phase": "verified_tree_before_factory_assembly",
+  "platform": "pfSense CE 2.9.2 amd64",
+  "sourceBuildId": "418684993f6847a39634c9cdce4e034f",
+  "catalogSha256": "1999217eab16b02c854aaa4c6eda870045395e6742942ab232d20e4ddc71b4c6",
+  "treeSha256": "7fb64c753e97e7cff4ab1047f268488a77c7f8971fd4359b727f1bc96099b08e",
+  "packageFilesVerified": 38645,
+  "baseArchiveEntries": 9919,
+  "failures": 0,
+  "sourceProofSha256": "340b7e53ecbbbd32455d7146b114de0ba699f68926a3bda8326cdf200682b5c2",
+  "windowsGoChecksPassed": 290,
+  "goVetPassed": true,
+  "factoryAssemblyPassed": false,
+  "filesystemCreated": false,
+  "bootableInstallerCreated": false,
+  "twoIndependentInstallationsVerified": false,
+  "productionApproved": false,
+  "identityValidation": {
+    "sourceBuildId": "8e126f83671e4a1fab64a6292dc7e04b",
+    "nativeIdentityChecksPassed": 22,
+    "nativeFactoryXmlRoundtripPassed": true,
+    "activeConfigurationUnchanged": true,
+    "clonePreservesOriginalPassed": true,
+    "privateDataPrinted": false,
+    "proofSha256": "f1c9e8cd50a12a013b327178ea2a325cf50e4233438d57865d5c6a781aac5eea",
+    "everyCommandSymlinkHopChecked": true
+  },
+  "installerSystemAccountsLocked": 28
+}

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
 
@@ -33,6 +34,37 @@ type filesystemRecord struct {
 	ReadbackVerified   bool   `json:"readbackVerified"`
 	LabOnly            bool   `json:"labOnly"`
 	ProductionApproved bool   `json:"productionApproved"`
+}
+
+// ExportBuild selects exactly one completed report for a pinned tools build.
+// It avoids accepting a directory or digest copied manually from a console.
+func ExportBuild(buildID, exchangeID, partitionUUID string) error {
+	if !regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(buildID) {
+		return ErrSource
+	}
+	names, err := filepath.Glob("/root/artex-image-stage-*.filesystem.json")
+	if err != nil || len(names) > 64 {
+		return ErrSource
+	}
+	selected := ""
+	for _, name := range names {
+		if !regexp.MustCompile(`^/root/artex-image-stage-[0-9]{1,12}[.]filesystem[.]json$`).MatchString(name) {
+			continue
+		}
+		data, e := readProtected(name, 16384)
+		var record filesystemRecord
+		if e != nil || safejson.Decode(data, &record, 16384, false) != nil || record.BuildID != buildID {
+			continue
+		}
+		if selected != "" || name != record.Directory+".filesystem.json" {
+			return ErrSource
+		}
+		selected = record.Directory
+	}
+	if selected == "" {
+		return ErrSource
+	}
+	return ExportFilesystem(selected, exchangeID, partitionUUID)
 }
 
 func exchangeDevice(partitionUUID string) (string, error) {
@@ -157,5 +189,7 @@ func ExportFilesystem(directory, exchangeID, partitionUUID string) error {
 	}
 	mounted = false
 	fmt.Fprintln(os.Stdout, "factory_export_verified_and_unmounted", outputName)
+	metadataDigest := sha256.Sum256(encoded)
+	fmt.Fprintln(os.Stdout, "FACTORY_EXPORT_METADATA_SHA256", strings.ToUpper(hex.EncodeToString(metadataDigest[:])))
 	return nil
 }

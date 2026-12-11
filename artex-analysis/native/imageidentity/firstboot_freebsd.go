@@ -105,19 +105,19 @@ func (o *privateOutput) Write(p []byte) (int, error) {
 
 func Initialize() error {
 	if _, err := os.Lstat("/etc/artex-build-stage.json"); err == nil || !os.IsNotExist(err) {
-		return ErrIdentity
+		return stageFailure{"builder_not_sealed"}
 	}
 	self, err := os.Executable()
 	if err != nil || self != "/usr/local/libexec/artex-firstboot" || os.Getuid() != 0 || os.Geteuid() != 0 {
-		return ErrIdentity
+		return stageFailure{"runtime_identity"}
 	}
 	for _, name := range []string{self, "/etc/artex-image.json", "/usr/local/bin/php", "/usr/local/libexec/artex-firstboot.php", "/usr/local/pkg/artex_image_config.inc"} {
 		if !protected(name, false) {
-			return ErrIdentity
+			return stageFailure{"runtime_files"}
 		}
 	}
 	if !trustedexec.Check("/sbin/shutdown") {
-		return ErrIdentity
+		return stageFailure{"shutdown_program"}
 	}
 	file, err := os.Open("/etc/artex-image.json")
 	if err != nil {
@@ -128,15 +128,15 @@ func Initialize() error {
 	var image imageMetadata
 	if err != nil || safejson.Decode(metadata, &image, 4096, false) != nil || image.SchemaVersion != 1 || image.Edition != "CE" || image.Version != "2.9.2" || !image.LabOnly ||
 		image.Profile != "light" && image.Profile != "high" || !regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(image.BuildID) || !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(image.SourceSHA256) {
-		return ErrIdentity
+		return stageFailure{"image_metadata"}
 	}
 	version, err := os.ReadFile("/etc/version")
 	if err != nil || strings.TrimSuffix(string(bytes.TrimSpace(version)), "-RELEASE") != "2.9.2" {
-		return ErrIdentity
+		return stageFailure{"base_version"}
 	}
 	conf, err := filepath.EvalSymlinks("/conf")
 	if err != nil || conf != "/cf/conf" && conf != "/conf" || !protected(conf, true) {
-		return ErrIdentity
+		return stageFailure{"configuration_directory"}
 	}
 	root, err := os.OpenRoot(conf)
 	if err != nil {
@@ -155,11 +155,11 @@ func Initialize() error {
 	}
 	owner, ok := stat.Sys().(*syscall.Stat_t)
 	if !ok || owner.Uid != 0 || owner.Nlink != 1 || !stat.Mode().IsRegular() || stat.Mode().Perm() != 0600 || syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB) != nil {
-		return ErrIdentity
+		return stageFailure{"configuration_lock"}
 	}
 	interfaces, err := net.Interfaces()
 	if err != nil {
-		return ErrIdentity
+		return stageFailure{"interface_inventory"}
 	}
 	sort.Slice(interfaces, func(i, j int) bool { return interfaces[i].Index < interfaces[j].Index })
 	physical := []string{}
@@ -170,7 +170,7 @@ func Initialize() error {
 		}
 	}
 	if len(physical) < 2 || len(physical) > 16 {
-		return ErrIdentity
+		return stageFailure{"physical_interface_count"}
 	}
 	password, err := Password()
 	if err != nil {
@@ -185,7 +185,7 @@ func Initialize() error {
 		Password string `json:"password"`
 	}{"admin", password})
 	if privateWrite(root, "artex-initial-access.txt", append(credential, '\n')) != nil {
-		return ErrIdentity
+		return stageFailure{"private_credential_write"}
 	}
 	directory, err := os.Open(conf)
 	if err != nil {
@@ -193,7 +193,7 @@ func Initialize() error {
 	}
 	if directory.Sync() != nil {
 		directory.Close()
-		return ErrIdentity
+		return stageFailure{"credential_directory_sync"}
 	}
 	directory.Close()
 	request := struct {
@@ -220,14 +220,14 @@ func Initialize() error {
 	cmd.Stdout, cmd.Stderr = &response, &diagnostic
 	cmd.WaitDelay = time.Second
 	if cmd.Run() != nil || response.exceeded || diagnostic.exceeded {
-		return ErrIdentity
+		return stageFailure{"native_configuration"}
 	}
 	var result struct {
 		OK          bool   `json:"ok"`
 		Fingerprint string `json:"certificateSha256"`
 	}
 	if safejson.Decode(response.Bytes(), &result, 4096, false) != nil || !result.OK || result.Fingerprint != identity.CertificateSHA256 {
-		return ErrIdentity
+		return stageFailure{"native_configuration_readback"}
 	}
 	proof, _ := json.Marshal(struct {
 		BuildID          string `json:"buildId"`
@@ -237,7 +237,7 @@ func Initialize() error {
 		LabOnly          bool   `json:"labOnly"`
 	}{image.BuildID, true, true, identity.CertificateSHA256, true})
 	if privateWrite(root, "artex-image-proof.json", append(proof, '\n')) != nil {
-		return ErrIdentity
+		return stageFailure{"private_proof_write"}
 	}
 	directory, err = os.Open(conf)
 	if err != nil {
@@ -245,7 +245,7 @@ func Initialize() error {
 	}
 	if directory.Sync() != nil {
 		directory.Close()
-		return ErrIdentity
+		return stageFailure{"proof_directory_sync"}
 	}
 	directory.Close()
 	if console, e := os.OpenFile("/dev/console", os.O_WRONLY, 0); e == nil {
@@ -258,7 +258,40 @@ func Initialize() error {
 	reboot.Env = []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin", "LC_ALL=C"}
 	reboot.Stdout, reboot.Stderr = io.Discard, io.Discard
 	if reboot.Run() != nil {
-		return ErrIdentity
+		return stageFailure{"reboot_request"}
 	}
 	return nil
+}
+
+// Pending is read-only and runs before the vendor rc script has loaded XML or
+// assigned interfaces. A malformed or unsafe configuration never means "ready".
+func Pending() (bool, error) {
+	self, err := os.Executable()
+	if err != nil || self != "/usr/local/libexec/artex-firstboot" || os.Getuid() != 0 || os.Geteuid() != 0 || !protected(self, false) || !protected("/etc/artex-image.json", false) {
+		return false, stageFailure{"gate_runtime"}
+	}
+	file, err := os.Open("/etc/artex-image.json")
+	if err != nil {
+		return false, stageFailure{"gate_metadata"}
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 4097))
+	file.Close()
+	var image imageMetadata
+	if err != nil || safejson.Decode(data, &image, 4096, false) != nil || image.SchemaVersion != 1 || !image.LabOnly || image.Edition != "CE" || image.Version != "2.9.2" {
+		return false, stageFailure{"gate_metadata"}
+	}
+	conf, err := filepath.EvalSymlinks("/conf")
+	if err != nil || conf != "/cf/conf" && conf != "/conf" || !protected(conf, true) || !protected(filepath.Join(conf, "config.xml"), false) {
+		return false, stageFailure{"gate_configuration"}
+	}
+	file, err = os.Open(filepath.Join(conf, "config.xml"))
+	if err != nil {
+		return false, stageFailure{"gate_configuration"}
+	}
+	data, err = io.ReadAll(io.LimitReader(file, maxConfigurationBytes+1))
+	file.Close()
+	if err != nil {
+		return false, stageFailure{"gate_configuration"}
+	}
+	return PendingConfiguration(data, image.BuildID)
 }

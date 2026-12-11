@@ -1,10 +1,11 @@
 # Import only factory artifacts from the recorded exchange VHDX, mounted read-only.
 [CmdletBinding()]
-param([switch]$Apply,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedImageSha256,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedCompressedSha256)
+param([switch]$Apply,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedImageSha256,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedCompressedSha256,[ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedMetadataSha256,[ValidatePattern('^[a-f0-9]{32}$')][string]$ExpectedBuildId)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if(-not $Apply){@{status='plan';purpose='verify_factory_export';hostMountReadOnly=$true;existingDisksModified=$false}|ConvertTo-Json -Compress;return}
-if(-not $ExpectedFrameSha256 -or -not $ExpectedImageSha256 -or -not $ExpectedCompressedSha256){throw 'Previously inspected guest completion frame and image digests required'}
+$metadataMode=-not [string]::IsNullOrEmpty($ExpectedMetadataSha256)
+if(-not $ExpectedFrameSha256 -or ($metadataMode -and -not $ExpectedBuildId) -or (-not $metadataMode -and (-not $ExpectedImageSha256 -or -not $ExpectedCompressedSha256 -or $ExpectedBuildId))){throw 'Inspected completion frame and either pinned metadata/build or both image digests required'}
 Import-Module Hyper-V -ErrorAction Stop
 $vm=Get-VM -Name PfsenseLigth-Lab
 . (Join-Path $root 'lab\Assert-OwnedLabDisks.ps1')
@@ -36,10 +37,11 @@ try{
  if($entries.Count -ne 2 -or @($entries|Where-Object {$_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $_.Name -notin @('filesystem.json','rootfs.ufs.gz')}).Count){throw 'Unexpected export entries'}
  $reportPath=Join-Path $export 'filesystem.json'
  if((Get-Item -LiteralPath $reportPath).Length -gt 16384){throw 'Oversized export report'}
+ if($metadataMode -and (Get-FileHash -LiteralPath $reportPath).Hash.ToLowerInvariant() -cne $ExpectedMetadataSha256){throw 'Export metadata differs from the digest inspected on the guest console'}
  $report=Get-Content -LiteralPath $reportPath -Raw|ConvertFrom-Json
- $tree=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\assembled-tree.json') -Raw|ConvertFrom-Json
- if($report.schemaVersion -ne 1 -or $report.exchangeId -ne $record.exchangeId -or $report.sourceBuildId -ne $tree.sourceBuildId -or $report.treeSha256 -ne $tree.treeSha256 -or $report.imageBytes -ne 4GB -or $report.compressedBytes -lt 1 -or $report.compressedBytes -ge 4GB -or $report.readbackVerified -ne $true -or $report.labOnly -ne $true -or $report.productionApproved -ne $false -or $report.imageSha256 -notmatch '^[a-f0-9]{64}$' -or $report.compressedSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Export does not match the sealed factory tree'}
- if($report.imageSha256 -cne $ExpectedImageSha256 -or $report.compressedSha256 -cne $ExpectedCompressedSha256){throw 'Export differs from the digests inspected on the guest console'}
+ if($metadataMode){$build=$ExpectedBuildId}else{$tree=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\assembled-tree.json') -Raw|ConvertFrom-Json;$build=$tree.sourceBuildId}
+ if($report.schemaVersion -ne 1 -or $report.exchangeId -ne $record.exchangeId -or $report.sourceBuildId -ne $build -or (-not $metadataMode -and $report.treeSha256 -ne $tree.treeSha256) -or $report.treeSha256 -notmatch '^[a-f0-9]{64}$' -or $report.imageBytes -ne 4GB -or $report.compressedBytes -lt 1 -or $report.compressedBytes -ge 4GB -or $report.readbackVerified -ne $true -or $report.labOnly -ne $true -or $report.productionApproved -ne $false -or $report.imageSha256 -notmatch '^[a-f0-9]{64}$' -or $report.compressedSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Export does not match the pinned verified factory build'}
+ if(-not $metadataMode -and ($report.imageSha256 -cne $ExpectedImageSha256 -or $report.compressedSha256 -cne $ExpectedCompressedSha256)){throw 'Export differs from the digests inspected on the guest console'}
  $compressed=Join-Path $export 'rootfs.ufs.gz'
  if((Get-Item -LiteralPath $compressed).Length -ne $report.compressedBytes -or (Get-FileHash -LiteralPath $compressed).Hash.ToLowerInvariant() -ne $report.compressedSha256){throw 'Exchange compressed-image hash mismatch'}
  $destination=Join-Path $root ('artifacts\offline\exported-'+$record.exchangeId)

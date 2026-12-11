@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-10T13:58:18.6547840Z",
-  "phase": "filesystem_verified_in_guest_and_windows_before_bootable_installer",
+  "checkedAt": "2026-12-11T01:02:19.6870203Z",
+  "phase": "rebuilt_pre_rc_image_verified_export_pending_review_quota",
   "platform": "pfSense CE 2.9.2 amd64",
   "sourceBuildId": "418684993f6847a39634c9cdce4e034f",
   "catalogSha256": "1999217eab16b02c854aaa4c6eda870045395e6742942ab232d20e4ddc71b4c6",
@@ -10,7 +10,7 @@
   "baseArchiveEntries": 9919,
   "failures": 0,
   "sourceProofSha256": "340b7e53ecbbbd32455d7146b114de0ba699f68926a3bda8326cdf200682b5c2",
-  "windowsGoChecksPassed": 308,
+  "windowsGoChecksPassed": 320,
   "goVetPassed": true,
   "factoryAssemblyPassed": true,
   "filesystemCreated": true,
@@ -84,5 +84,36 @@
     "compressedSha256": "3225464055290bafa08c5815cdc7f6b05fddcc5a4d36411cf155b0523feb33a0",
     "compressedBytes": 681667954,
     "exportProofSha256": "9ac957d9233e14270be9239f0a1cb77714e4722d94dd1a2f9ff2b3dd4f1d698d"
+  },
+  "firstBootFixture": {
+    "preRcIdentityGateBootVerified": false,
+    "gracefulShutdownVerified": true,
+    "nativeVHDValidationPassed": true,
+    "preRcIdentityGateImplemented": true,
+    "failureProofSha256": "e251a319c2a606e243d98d4755a664b2fc6180f72784c86c3ead508bb8d56209",
+    "productionApproved": false,
+    "externalNICsDisconnected": 2,
+    "identityInitializationPassed": false,
+    "identityHookRefused": true,
+    "nativeGPTValidationPassed": true,
+    "automaticRebootVerified": false,
+    "rootFilesystemReached": true
+  },
+  "rebuiltPreRcImage": {
+    "hostExportPassed": false,
+    "realBootPassed": false,
+    "proofSha256": "1aa0fcc325d7538835f30833bd16eae1b0a900e8c054599bebd37135ac6d3f2e",
+    "factoryAssemblyPassed": true,
+    "filesystemReadbackPassed": true,
+    "compressedImageVerificationPassed": true,
+    "productionApproved": false,
+    "sourceBuildId": "44023c84f36e44abb3084febab3f4e27"
+  },
+  "validationInterruption": {
+    "reason": "automatic_approval_review_usage_limit",
+    "action": "RunFactoryExportBuild",
+    "unsafeDetermination": false,
+    "actionExecuted": false,
+    "approvalBypassed": false
   }
 }

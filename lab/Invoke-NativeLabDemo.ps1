@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectOfflineSource','InspectOfflinePackages','InspectFactoryMetadata','InspectFactoryFilesystem','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectOfflineSource','InspectOfflinePackages','InspectFactoryMetadata','InspectFactoryFilesystem','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -23,7 +23,7 @@ try {
  $snapshot=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$snapshotId+'.json')) -Raw | ConvertFrom-Json
  if ($snapshot.status -ne 'captured' -or $snapshot.frameSha256 -ne $ExpectedFrameSha256) { throw 'Guest frame changed; inspect before retry.' }
  if ($Action -eq 'InspectBuild') { $command='/bin/df -h /; /sbin/mount | /usr/bin/head -n 3; /bin/ls -l /usr/sbin/makefs /usr/bin/mkimg /usr/sbin/chroot; /usr/bin/grep -E "url|mirror_type" /usr/local/etc/pkg/repos/pfSense.conf' } elseif ($Action -eq 'InspectSecurity') { $command='/bin/cat /etc/version; /usr/bin/uname -K; /usr/bin/grep -nE "ssl_early_data|^[[:space:]]*include[[:space:]]" /var/etc/nginx-webConfigurator.conf /usr/local/etc/nginx/mime.types /usr/local/etc/nginx/fastcgi_params; /usr/local/sbin/nginx -t -c /var/etc/nginx-webConfigurator.conf; /usr/local/bin/php -v | /usr/bin/head -n 1; /usr/local/sbin/nginx -v; /usr/bin/openssl version; /usr/local/sbin/pkg query "%n %v" | /usr/bin/grep -E "^(pfSense-base|pfSense-kernel|php|nginx|openssl|suricata|snort|curl|libxml2|expat) "' } elseif ($Action -eq 'CleanupLabAnchor') { $command='/sbin/pfctl -a userrules/artex_lab -F rules && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T kill && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T kill' } elseif ($Action -eq 'ExitShell') { $command='exit' } elseif ($Action -eq 'RebootGuest') { $command='/sbin/shutdown -r now' } elseif ($Action -eq 'InspectFirewall') { $command='/sbin/pfctl -sr | /usr/bin/grep anchor; /sbin/sysctl kern.features.vimage; /sbin/ifconfig -C' } elseif ($Action -eq 'InspectPFPreflight') { $command='/bin/ls -ld /var /var/run /var/run/pfsense-ligth-labpf.lock; /sbin/pfctl -a userrules/artex_lab -sr; /sbin/pfctl -a userrules/artex_lab -s Tables; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T show' } elseif ($Action -eq 'InspectLabTools') { $command='/bin/ls -ld /sbin/ifconfig /usr/sbin/jail /usr/sbin/jexec /usr/sbin/jls /sbin/ping /sbin/sysctl /sbin/kldload /boot/kernel/if_epair.ko' } else {
-  if($Action -notin @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','InspectFactoryMetadata','InspectFactoryFilesystem')){
+  if($Action -notin @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','InspectFactoryMetadata','InspectFactoryFilesystem')){
   $build=Get-Content -LiteralPath (Join-Path $root 'artifacts\native\latest-build.json') -Raw | ConvertFrom-Json
   if ($build.status -ne 'built' -or $build.relativeDirectory -notmatch '^artifacts[\\/]native[\\/][a-f0-9]{32}$' -or $build.freebsdSha256 -notmatch '^[a-f0-9]{64}$' -or $build.manifestSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid native build record.' }
   $image=Join-Path (Join-Path $root $build.relativeDirectory) 'pfsense-ligth-native-data.iso'
@@ -92,7 +92,7 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   $body='set -eu; printf "PACKAGE_FILE_FORMAT\n"; /usr/local/sbin/pkg query -a "%Fp|%Fs" | /usr/bin/head -n 5; t=$(mktemp /root/.artex-pkgcheck.XXXXXXXX); chmod 0600 "$t"; s=0; /usr/local/sbin/pkg check -s -a >"$t" 2>&1 || s=$?; printf "PACKAGE_CHECK_STATUS=%s LINES=" "$s"; /usr/bin/wc -l <"$t"; /usr/bin/head -n 10 "$t"; rm "$t"; printf "PACKAGE_INSPECTION_DONE\n"'
   $command='/bin/sh -c '+[char]39+$body+[char]39
  }
- if ($Action -in @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport')) {
+ if ($Action -in @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild')) {
   $tools=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\latest-tools.json') -Raw|ConvertFrom-Json
   if($tools.relativeDirectory -notmatch '^artifacts[\\/]offline[\\/]tools-[a-f0-9]{32}$' -or $tools.isoSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Factory tools media record required'}
   $image=Join-Path (Join-Path $root $tools.relativeDirectory) 'factory-tools.iso'
@@ -127,6 +127,15 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
    $body=$body.Replace('ARTEX_ISOLATED_LAB=1','ARTEX_ISOLATED_LAB=1 ARTEX_EXCHANGE_PARTITION_UUID='+$uuid)
    $body=$body.Replace('env GOMEMLIMIT=192MiB "$m/imagebuild" --prepare-tree','env GOMEMLIMIT=192MiB "$m/imagebuild" --export-lab-filesystem '+$assembled.directory+' '+$exchange.exchangeId+' '+$uuid)
   }
+  if($Action -eq 'RunFactoryExportBuild'){
+   $target=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\active-image-build.json') -Raw|ConvertFrom-Json
+   $exchange=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\latest-exchange.json') -Raw|ConvertFrom-Json
+   if($target.buildId -notmatch '^[a-f0-9]{32}$' -or $target.productionApproved -ne $false -or $exchange.exchangeId -notmatch '^[a-f0-9]{32}$' -or $exchange.productionApproved -ne $false){throw 'Pinned image build and exchange required'}
+   $uuid=([guid]$exchange.partitionGuid).ToString().ToLowerInvariant()
+   $body=$body.Replace('ARTEX_ISOLATED_LAB=1','ARTEX_ISOLATED_LAB=1 ARTEX_EXCHANGE_PARTITION_UUID='+$uuid)
+   $body=$body.Replace('env GOMEMLIMIT=192MiB "$m/imagebuild" --prepare-tree','env GOMEMLIMIT=192MiB "$m/imagebuild" --export-lab-build '+$target.buildId+' '+$exchange.exchangeId+' '+$uuid)
+  }
+  $body=$body.Replace('printf "FACTORY_TREE_PREPARATION\n";','/bin/sh -n "$m/source/offline/firstboot-gate.sh"; printf "FACTORY_TREE_PREPARATION\n";')
   $command='/bin/sh -c '+[char]39+$body+[char]39
  }
  if($Action -eq 'InspectFactoryMetadata'){

@@ -1,7 +1,7 @@
 # One elevation, fixed source-reconstruction command, owned VM only.
 [CmdletBinding()]
 param(
- [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport')][string]$Action='RunFactoryPreparation',
+ [ValidateSet('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild')][string]$Action='RunFactoryPreparation',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256
 )
@@ -26,7 +26,7 @@ try{
  $dvd=@(Get-VMDvdDrive -VM $vm)
  if($dvd.Count -ne 1){throw 'Single owned DVD required'}
  $allowed=[IO.Path]::GetFullPath((Join-Path $root 'artifacts'))+'\'
- if(-not $dvd[0].Path.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase) -or $dvd[0].Path -notmatch '(pfsense-ligth-native-data|factory-tools)\.iso$'){throw 'Unexpected current DVD'}
+ if(-not [string]::IsNullOrEmpty([string]$dvd[0].Path) -and (-not $dvd[0].Path.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase) -or $dvd[0].Path -notmatch '(pfsense-ligth-native-data|factory-tools)\.iso$')){throw 'Unexpected current DVD'}
  Set-VMDvdDrive -VMDvdDrive $dvd[0] -Path $null
  for($attempt=0;$attempt -lt 20;$attempt++){
   $current=@(Get-VMDvdDrive -VM $vm)
@@ -37,6 +37,9 @@ try{
  Set-VMDvdDrive -VMDvdDrive $current[0] -Path $iso
  if(@(Get-VMDvdDrive -VM $vm)[0].Path -ne $iso){throw 'Factory DVD attachment not confirmed'}
  $actionId=[Guid]::NewGuid().ToString('N')
+ if($Action -eq 'RunFactoryImage'){
+  [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-image-build.json'),(@{buildId=$build.buildId;builderSha256=$build.builderSha256;firstbootSha256=$build.firstbootSha256;productionApproved=$false}|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+ }
  & (Join-Path $PSScriptRoot 'Invoke-NativeLabDemo.ps1') -Action $Action -RunId $actionId -ExpectedFrameSha256 $ExpectedFrameSha256
  $actionResult=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$actionId+'.json')) -Raw|ConvertFrom-Json
  if($actionResult.status -ne 'submitted'){throw 'Preparation not submitted'}
@@ -46,7 +49,7 @@ try{
  $capture=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$captureId+'.json')) -Raw|ConvertFrom-Json
  if($capture.status -ne 'captured'){throw 'Capture failed'}
  $result=@{status='captured';sourceBuildId=$build.buildId;frameSha256=$capture.frameSha256;executionSuccessNotYetVerified=$true}
- if($Action -in @('RunFactoryImage','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport')){
+ if($Action -in @('RunFactoryImage','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild')){
   $watchId=[Guid]::NewGuid().ToString('N')
   [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-watch.txt'),$watchId)
   & (Join-Path $PSScriptRoot 'Watch-FactoryBuild.ps1') -RunId $watchId

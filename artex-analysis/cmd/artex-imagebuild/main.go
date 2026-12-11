@@ -15,7 +15,7 @@ func main() {
 		}
 		return
 	}
-	valid := len(os.Args) == 2 && os.Args[1] == "--prepare-tree" || len(os.Args) == 3 && (os.Args[1] == "--assemble-lab-tree" || os.Args[1] == "--make-lab-filesystem" || os.Args[1] == "--build-lab-image" || os.Args[1] == "--probe-lab-php") || len(os.Args) == 4 && os.Args[1] == "--resume-lab-filesystem" || len(os.Args) == 5 && os.Args[1] == "--export-lab-filesystem"
+	valid := len(os.Args) == 2 && os.Args[1] == "--prepare-tree" || len(os.Args) == 3 && (os.Args[1] == "--assemble-lab-tree" || os.Args[1] == "--make-lab-filesystem" || os.Args[1] == "--build-lab-image" || os.Args[1] == "--probe-lab-php") || len(os.Args) == 4 && os.Args[1] == "--resume-lab-filesystem" || len(os.Args) == 5 && (os.Args[1] == "--export-lab-filesystem" || os.Args[1] == "--export-lab-build")
 	if !valid {
 		fmt.Fprintln(os.Stderr, "use_fixed_factory_builder_actions")
 		os.Exit(64)
@@ -26,6 +26,13 @@ func main() {
 		os.Exit(1)
 	}
 	defer lock.Close()
+	if len(os.Args) == 5 && os.Args[1] == "--export-lab-build" {
+		if err := imagebuild.ExportBuild(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "--export-lab-filesystem" {
 		if err := imagebuild.ExportFilesystem(os.Args[2], os.Args[3], os.Args[4]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

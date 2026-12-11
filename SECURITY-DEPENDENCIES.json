@@ -29,7 +29,7 @@
   },
   "scanner": {
     "schemaVersion": 1,
-    "checkedAt": "2026-12-10T13:50:03.4197428Z",
+    "checkedAt": "2026-12-11T00:23:58.8290762Z",
     "toolchain": "go version go1.27.5 windows/amd64",
     "scanner": "govulncheck v1.10.0",
     "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
@@ -37,22 +37,22 @@
     "thirdPartyJavaScriptDependencies": [],
     "targets": [
       {
-        "findingRecords": 0,
-        "reportSha256": "82c9e10ba979a15505a92be5fcbcf5a9316bab2cfcd13c66999f834c808ede93",
-        "arch": "amd64",
-        "exitCode": 0,
-        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
         "passed": true,
-        "os": "freebsd"
+        "findingRecords": 0,
+        "arch": "amd64",
+        "os": "freebsd",
+        "exitCode": 0,
+        "reportSha256": "aea5ba8c56691a9e795ad840ed6a781444b15ad852bf2948fcf8ecad82758ac9",
+        "databaseUpdatedAt": "2026-12-10T21:46:02Z"
       },
       {
-        "findingRecords": 0,
-        "reportSha256": "30463afb3e1fcba476ef50831eefaf448fd42c09413e28a79568f39cc9cac4a7",
-        "arch": "amd64",
-        "exitCode": 0,
-        "databaseUpdatedAt": "2026-12-04T21:12:45Z",
         "passed": true,
-        "os": "windows"
+        "findingRecords": 0,
+        "arch": "amd64",
+        "os": "windows",
+        "exitCode": 0,
+        "reportSha256": "59a7852f5d753867450a2d3341aca0a58bcfac00e48103da24e9ac90cfc16a97",
+        "databaseUpdatedAt": "2026-12-10T21:46:02Z"
       }
     ],
     "sourceScanPassed": true,
@@ -161,8 +161,8 @@
   "latestSourceChecks": {
     "productionApproved": false,
     "freeBSDVetPassed": true,
-    "scope": "All current Go packages, including factory image verification and bounded exchange XML parsing",
+    "scope": "All Go packages, including the pre-rc identity gate and laboratory VHD constructor",
     "windowsGoFailed": 0,
-    "windowsGoPassed": 308
+    "windowsGoPassed": 320
   }
 }

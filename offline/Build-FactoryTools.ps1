@@ -15,6 +15,7 @@ try{
   if($LASTEXITCODE){throw 'Source inventory failed'}
   $inputs+=Join-Path $root 'artex-analysis\go.mod'
   $inputs+=@(Join-Path $root 'offline\firstboot-config.inc';Join-Path $root 'offline\firstboot-native.php')
+  $inputs+=Join-Path $root 'offline\firstboot-gate.sh'
   $inputs+=@(Join-Path $root 'offline\factory-config.inc';Join-Path $root 'offline\prepare-config.php')
   return (@($inputs|Sort-Object|ForEach-Object{([IO.Path]::GetRelativePath($root,$_))+':'+(Get-FileHash -LiteralPath $_).Hash}) -join "`n")
  }
@@ -59,6 +60,7 @@ try{
  if($LASTEXITCODE){throw 'Source inventory failed'}
  $inputs+=@(Join-Path $root 'artex-analysis\go.mod';Join-Path $root 'artex-analysis\LICENSE';Join-Path $root 'artex-analysis\NOTICE.md')
  $inputs+=@(Join-Path $root 'offline\firstboot-config.inc';Join-Path $root 'offline\firstboot-native.php')
+ $inputs+=Join-Path $root 'offline\firstboot-gate.sh'
  $inputs+=@(Join-Path $root 'offline\factory-config.inc';Join-Path $root 'offline\prepare-config.php')
  foreach($input in $inputs){$target=Join-Path $stage ('source\'+[IO.Path]::GetRelativePath($root,$input));New-Item -ItemType Directory -Path (Split-Path $target) -Force|Out-Null;Copy-Item -LiteralPath $input -Destination $target}
  if((Snapshot) -cne $before){throw 'Sources changed during build'}

@@ -10,6 +10,7 @@ func Assemble(string) error                         { return ErrSource }
 func MakeFilesystem(string) error                   { return ErrSource }
 func ResumeFilesystem(string, string) error         { return ErrSource }
 func ExportFilesystem(string, string, string) error { return ErrSource }
+func ExportBuild(string, string, string) error      { return ErrSource }
 func BuildLabImage(string) error                    { return ErrSource }
 func ProbePHP(string) error                         { return ErrSource }
 func Lock() (*os.File, error)                       { return nil, ErrSource }

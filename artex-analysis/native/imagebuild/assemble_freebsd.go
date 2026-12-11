@@ -159,7 +159,7 @@ func assemble(directory string, makeImage bool) error {
 		return ErrSource
 	}
 	inputs := map[string][]byte{}
-	for _, name := range []string{"firstboot", "stock-accounts.json", "source/offline/firstboot-config.inc", "source/offline/firstboot-native.php", "source/offline/factory-config.inc", "source/offline/prepare-config.php"} {
+	for _, name := range []string{"firstboot", "stock-accounts.json", "source/offline/firstboot-config.inc", "source/offline/firstboot-native.php", "source/offline/firstboot-gate.sh", "source/offline/factory-config.inc", "source/offline/prepare-config.php"} {
 		payload, e := readProtected(filepath.Join(media, name), 8<<20)
 		if e != nil {
 			return fmt.Errorf("%w: tools_payload_%s", e, name)
@@ -252,6 +252,7 @@ func assemble(directory string, makeImage bool) error {
 		"etc/artex-image.json": {encoded, 0444}, "etc/artex-build-stage.json": {encoded, 0444},
 		"usr/local/libexec/artex-firstboot":      {inputs["firstboot"], 0555},
 		"usr/local/libexec/artex-firstboot.php":  {inputs["source/offline/firstboot-native.php"], 0444},
+		"usr/local/libexec/artex-firstboot-gate": {inputs["source/offline/firstboot-gate.sh"], 0555},
 		"usr/local/pkg/artex_image_config.inc":   {inputs["source/offline/firstboot-config.inc"], 0444},
 		"usr/local/libexec/artex-prepare.php":    {inputs["source/offline/prepare-config.php"], 0444},
 		"usr/local/pkg/artex_factory_config.inc": {inputs["source/offline/factory-config.inc"], 0444},
@@ -283,7 +284,7 @@ func assemble(directory string, makeImage bool) error {
 	if stageWrite(root, "etc/fstab", []byte("/dev/ufs/artexroot / ufs rw 1 1\n"), 0644) != nil {
 		return ErrSource
 	}
-	if stageWrite(root, "boot/loader.conf.local", []byte("# Offline UFS image; installed by the independent ARTEX laboratory builder.\nzfs_load=\"NO\"\nkern.geom.label.ufs.enable=\"1\"\nvfs.root.mountfrom=\"ufs:/dev/ufs/artexroot\"\n"), 0644) != nil {
+	if stageWrite(root, "boot/loader.conf.local", []byte("# Offline UFS image; installed by the independent ARTEX laboratory builder.\nzfs_load=\"NO\"\nkern.geom.label.ufs.enable=\"1\"\nvfs.root.mountfrom=\"ufs:/dev/ufs/artexroot\"\ninit_script=\"/usr/local/libexec/artex-firstboot-gate\"\n"), 0644) != nil {
 		return ErrSource
 	}
 	for _, name := range []string{"etc/artex-build-stage.json", "usr/local/libexec/artex-prepare.php", "usr/local/pkg/artex_factory_config.inc"} {

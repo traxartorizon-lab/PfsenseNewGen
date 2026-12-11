@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewDate": "2026-12-10",
+  "reviewDate": "2026-12-11",
   "status": "source_scan_passed_base_findings_pending",
   "productionApproved": false,
   "zeroVulnerabilityGuarantee": false,
@@ -29,7 +29,7 @@
   },
   "scanner": {
     "schemaVersion": 1,
-    "checkedAt": "2026-12-11T00:23:58.8290762Z",
+    "checkedAt": "2026-12-11T17:26:05.6279203Z",
     "toolchain": "go version go1.27.5 windows/amd64",
     "scanner": "govulncheck v1.10.0",
     "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
@@ -37,22 +37,22 @@
     "thirdPartyJavaScriptDependencies": [],
     "targets": [
       {
-        "passed": true,
-        "findingRecords": 0,
-        "arch": "amd64",
-        "os": "freebsd",
         "exitCode": 0,
+        "arch": "amd64",
+        "databaseUpdatedAt": "2026-12-10T21:46:02Z",
+        "passed": true,
+        "os": "freebsd",
         "reportSha256": "aea5ba8c56691a9e795ad840ed6a781444b15ad852bf2948fcf8ecad82758ac9",
-        "databaseUpdatedAt": "2026-12-10T21:46:02Z"
+        "findingRecords": 0
       },
       {
-        "passed": true,
-        "findingRecords": 0,
-        "arch": "amd64",
-        "os": "windows",
         "exitCode": 0,
+        "arch": "amd64",
+        "databaseUpdatedAt": "2026-12-10T21:46:02Z",
+        "passed": true,
+        "os": "windows",
         "reportSha256": "59a7852f5d753867450a2d3341aca0a58bcfac00e48103da24e9ac90cfc16a97",
-        "databaseUpdatedAt": "2026-12-10T21:46:02Z"
+        "findingRecords": 0
       }
     ],
     "sourceScanPassed": true,
@@ -164,5 +164,13 @@
     "scope": "All Go packages, including the pre-rc identity gate and laboratory VHD constructor",
     "windowsGoFailed": 0,
     "windowsGoPassed": 320
+  },
+  "latestCodeChecks": {
+    "totalPassed": 322,
+    "topLevelPassed": 170,
+    "status": "passed",
+    "checkedAt": "2026-12-11T17:25:12.6389368Z",
+    "proofSha256": "076e121cea8ced4bdf5030bbf710755c5036fba08af4b01c73c3726bd75f4277",
+    "freebsdVetPassed": true
   }
 }

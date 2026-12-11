@@ -184,6 +184,11 @@ func Initialize() error {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}{"admin", password})
+	// Invalidate any earlier factory-reset proof before PHP can remove its XML
+	// marker. The directory sync below commits this before invoking PHP.
+	if privateWrite(root, "artex-image-proof.json", []byte("{\"identityReady\":false}\n")) != nil {
+		return stageFailure{"private_proof_invalidate"}
+	}
 	if privateWrite(root, "artex-initial-access.txt", append(credential, '\n')) != nil {
 		return stageFailure{"private_credential_write"}
 	}
@@ -212,7 +217,7 @@ func Initialize() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/local/bin/php", "/usr/local/libexec/artex-firstboot.php")
+	cmd := exec.CommandContext(ctx, "/usr/local/bin/php", "-d", "display_errors=0", "-d", "log_errors=0", "/usr/local/libexec/artex-firstboot.php")
 	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin", "LC_ALL=C"}
 	cmd.Stdin = bytes.NewReader(input)
@@ -220,7 +225,7 @@ func Initialize() error {
 	cmd.Stdout, cmd.Stderr = &response, &diagnostic
 	cmd.WaitDelay = time.Second
 	if cmd.Run() != nil || response.exceeded || diagnostic.exceeded {
-		return stageFailure{"native_configuration"}
+		return nativeConfigurationFailure(diagnostic.String())
 	}
 	var result struct {
 		OK          bool   `json:"ok"`
@@ -293,5 +298,26 @@ func Pending() (bool, error) {
 	if err != nil {
 		return false, stageFailure{"gate_configuration"}
 	}
-	return PendingConfiguration(data, image.BuildID)
+	pending, err := PendingConfiguration(data, image.BuildID)
+	if err != nil || pending {
+		return pending, err
+	}
+	proofPath := filepath.Join(conf, "artex-image-proof.json")
+	if !protected(proofPath, false) {
+		return false, stageFailure{"gate_completion_proof"}
+	}
+	info, err := os.Lstat(proofPath)
+	if err != nil || info.Mode() != 0600 {
+		return false, stageFailure{"gate_completion_proof"}
+	}
+	file, err = os.Open(proofPath)
+	if err != nil {
+		return false, stageFailure{"gate_completion_proof"}
+	}
+	proof, err := io.ReadAll(io.LimitReader(file, 4097))
+	file.Close()
+	if err != nil || !initializationComplete(proof, image.BuildID) {
+		return false, stageFailure{"gate_completion_proof"}
+	}
+	return false, nil
 }

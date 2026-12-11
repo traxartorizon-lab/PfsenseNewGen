@@ -16,4 +16,6 @@ O pacote assinado inclui o serviço fixo `artex.sh`. `--supervise` observa colet
 
 `artexd --verify-release --manifest CAMINHO --signature CAMINHO --payload CAMINHO` confere assinatura, compatibilidade e conteúdo de arquivos locais sem instalar, criar diário ou aplicar contenção. Aceita inspecionar um pacote de laboratório não aprovado; essa verificação não libera sua instalação.
 
+O pacote de laboratório 0.1.1, sequência 2, com os 14 arquivos incluindo `artex.sh`, passou na verificação nativa por OpenSSL e Go. Os testes recusaram payload e manifesto alterados e confirmaram a preservação da configuração. Nenhuma ativação foi solicitada. Evidência: [RELEASE-LAB-VALIDATION.json](../RELEASE-LAB-VALIDATION.json).
+
 **Ainda não habilitado para produção:** a identidade Ed25519 foi provisionada com chave privada fora do repositório e ACL verificada. O utilitário de assinatura e o instalador transacional estão implementados; as simulações de interrupção, rollback e conflito passaram. Faltam o ensaio completo de instalação/atualização em outra VM, ciclo de serviço e recuperação independente dos bloqueios, além de publicar releases aprovadas. O bootstrap exige `productionReady: true`; nenhuma release foi aprovada/publicada. O comando final terá URL fixa e checksum do próprio bootstrap. Não execute o protótipo em um firewall de produção.

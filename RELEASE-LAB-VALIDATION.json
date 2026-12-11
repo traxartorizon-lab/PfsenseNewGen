@@ -1,22 +1,23 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-09T14:37:17.0128044Z",
+  "checkedAt": "2026-12-11T17:21:37.7665386Z",
   "status": "passed",
-  "packageVersion": "0.1.0",
-  "packageSequence": 1,
-  "packageSourceCommit": "f1d1cc0cf70550bce67693aaceec7671fcf78cab605ed6a1f07169aba693cfb2",
+  "packageVersion": "0.1.1",
+  "packageSequence": 2,
+  "packageSourceCommit": "56365141e72f11145686c0d37f06a5ae72e00589980a6e8b1e4cc3f9bbcea6c0",
   "packageProductionReady": false,
-  "verifierSourceBuildId": "c8fcc3df12f9450ea3521dd2c7987e6a",
-  "verifierBinarySha256": "7d74fa49c6daa4ba048dbae99334906d24fed20a268bdeffc2e3e3ec9ed53d25",
-  "testMediaSha256": "4d2e14e7682cb7b05aa4b08093bf1c434c8da35ea773799806863ad967f1c88f",
-  "testManifestSha256": "5073cb2412b9caf89d588e8c4d778c59b3ce9ae15f60f22bf4872c16bc816197",
+  "packageFileCount": 14,
+  "verifierSourceBuildId": "7b1b38032d634ad7bd0434ba700ec59e",
+  "verifierBinarySha256": "2d034c0a2c794d0de994f1299dbe50688a52a43d09261ae9087b871a9f39c53b",
+  "testMediaSha256": "2e70133f190512c4e9208da86018709aedf44aea977afa187f7c75b2d1da7796",
+  "testManifestSha256": "15c4c6e76ad64b3f011bdc2488ffa8fda836c8013fbdbe6ae23bc11bb1455163",
   "nativeOpenSSLSignatureVerified": true,
   "nativeGoManifestAndUSTARVerified": true,
   "tamperedManifestRefused": true,
   "tamperedPayloadRefused": true,
   "firewallConfigurationUnchanged": true,
   "activationRequested": false,
-  "localRebuildSameHash": true,
+  "localRebuildSameHash": null,
   "crossHostReproducibilityTested": false,
   "privateKeyCopied": false,
   "publicAssetsUploaded": false,
@@ -24,25 +25,25 @@
   "files": [
     {
       "name": "artexd-freebsd-amd64",
-      "sha256": "658b0d50de61b2419a8b360e001d40a6d98508c49340cc94001081cedb92311d",
-      "bytes": 8024274
+      "bytes": 8101213,
+      "sha256": "0e1228a69b9f2dd69edaf7bbb95c9c82fc44516a7c6b89dd3b73140f6c814d63"
     },
     {
       "name": "manifest.json",
-      "sha256": "e780723441c631acab8e574bf2d376f898b845be23186074afdfbfc841ebf007",
-      "bytes": 2079
+      "bytes": 2206,
+      "sha256": "35970cda57e48aad72cbd11c5c2fcad0dda46bb784755d7b1a6785bb8d721d00"
     },
     {
       "name": "manifest.sig",
-      "sha256": "3fa6b4b8a8068b8127e1882df7340572a680091894971c6cfea2306f760f5e64",
-      "bytes": 64
+      "bytes": 64,
+      "sha256": "1b05488ec9b59656f266ea04c2f8b0b04673752334b6e37374ff44e9e3244062"
     },
     {
       "name": "payload.tar",
-      "sha256": "59bc1fd232dafff164c06029b1edfb6e954a7535c52af9271e03193ff948a88b",
-      "bytes": 8179712
+      "bytes": 8259072,
+      "sha256": "e01d7dc168f388d9e8315514d1c368bc3053a3d3c593b76a26d45a15b555e1ef"
     }
   ],
-  "proof": "artifacts/noc/signed-release-proof.png",
-  "proofSha256": "e4b34f44f389a4767a1dd0b9416d98484d7745a1debd50f21580105be56c6673"
+  "proof": "artifacts/noc/signed-release-0.1.1-proof.png",
+  "proofSha256": "ddef10f8d773db8305e7865d5abf517f878ed909162219081d661db4c673b857"
 }

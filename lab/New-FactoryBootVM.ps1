@@ -1,6 +1,6 @@
 # New VM and new regular VHD only. Both NICs remain disconnected.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,[ValidateRange(1,4)][int]$Instance=1)
+param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,[ValidateRange(1,4)][int]$Instance=1,[switch]$PauseForDiagnostics)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $resultPath=Join-Path $root ('artifacts\lab-setup\'+$RunId+'.json')
@@ -31,6 +31,11 @@ try{
  if((Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() -ne $record.vhdSha256){throw 'Read-only native validation changed the file'}
  $configuration=Join-Path $root ('lab\vm\'+$name)
  if(Test-Path -LiteralPath $configuration){throw 'New VM configuration directory required'}
+ if($PauseForDiagnostics){
+  if($Instance -ne 3 -or $record.sourceTreeSha256 -ne 'e78b1eccb1ca04716296d4eaeb37f9c0d24c101104693693974d6e16dd553272'){throw 'Diagnostic boot restricted to the third fixture from the verified failing image'}
+  $iso=Join-Path $root 'artifacts\offline\tools-fad755ef712049f1bb1c5ef16f0e0b1f\factory-tools.iso'
+  if((Get-FileHash -LiteralPath $iso).Hash.ToLowerInvariant() -ne '832f63f459f50d44436cab6254e5a2fd1e75400b11b9a738309280993a9a4417'){throw 'Pinned diagnostic DVD required'}
+ }
  New-VM -Name $name -Generation 2 -MemoryStartupBytes 2GB -NoVHD -Path (Join-Path $root 'lab\vm')|Out-Null
  $vm=Get-VM -Name $name
  if($vm.ConfigurationLocation -ne $configuration){throw 'Unexpected new VM configuration path'}
@@ -45,6 +50,9 @@ try{
  $nics=@(Get-VMNetworkAdapter -VM $vm)
  if($disks.Count -ne 1 -or $disks[0].Path -ne $path -or $nics.Count -ne 2 -or @($nics|Where-Object {-not [string]::IsNullOrEmpty($_.SwitchName)}).Count){throw 'Disconnected topology not verified'}
  Set-VMFirmware -VMName $name -EnableSecureBoot Off -FirstBootDevice $disks[0]
+ if($PauseForDiagnostics){
+  Add-VMDvdDrive -VM $vm -ControllerNumber 0 -ControllerLocation 1 -Path $iso
+ }
  # The new guest will generate credentials. Restrict this one VHD before boot.
  $userSid=[Security.Principal.WindowsIdentity]::GetCurrent().User
  $systemSid=[Security.Principal.SecurityIdentifier]::new('S-1-5-18')
@@ -57,13 +65,22 @@ try{
  $rules=@((Get-Acl -LiteralPath $path).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
  if($rules.Count -ne 3 -or @($rules|Where-Object {$_.IsInherited -or $_.IdentityReference.Value -notin $allowed -or $_.AccessControlType.ToString() -ne 'Allow'}).Count){throw 'Private boot-disk ACL not verified'}
  $boot=@{schemaVersion=1;vmId=$vm.Id.ToString();vmName=$name;configurationLocation=$configuration;diskPath=$path;sourceVhdSha256=$record.vhdSha256;sourceTreeSha256=$record.sourceTreeSha256;diskGuid=$record.diskGuid;disconnectedNICs=2;labOnly=$true;isInstallerISO=$false;productionApproved=$false;bootVerified=$false}
+ $boot.diagnosticOnly=[bool]$PauseForDiagnostics
  [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\factory-boot-vm.json'),($boot|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
  Start-VM -VM $vm
  $result=@{status='started';vmId=$vm.Id.ToString();nativeVhdValidationPassed=$true;nativeGPTValidationPassed=$true;disconnectedNICs=2;bootVerified=$false;isInstallerISO=$false;productionApproved=$false}
+ if($PauseForDiagnostics){
+  Start-Sleep -Seconds 2
+  Suspend-VM -Name $vm.Name
+  $result.status='paused_for_diagnosis'
+  $result.diagnosticOnly=$true
+ }
  [IO.File]::WriteAllText($resultPath,($result|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
- $watchId=[guid]::NewGuid().ToString('N')
- [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-boot-watch.txt'),$watchId)
- & (Join-Path $PSScriptRoot 'Watch-FactoryBoot.ps1') -RunId $watchId
+ if(-not $PauseForDiagnostics){
+  $watchId=[guid]::NewGuid().ToString('N')
+  [IO.File]::WriteAllText((Join-Path $root 'artifacts\offline\active-boot-watch.txt'),$watchId)
+  & (Join-Path $PSScriptRoot 'Watch-FactoryBoot.ps1') -RunId $watchId
+ }
 }catch{$result=@{status='failed';message=$_.Exception.Message}}finally{if($mounted){Dismount-VHD -Path $path}}
 [IO.File]::WriteAllText($resultPath,($result|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
-if($result.status -ne 'started'){exit 1}
+if($result.status -notin @('started','paused_for_diagnosis')){exit 1}

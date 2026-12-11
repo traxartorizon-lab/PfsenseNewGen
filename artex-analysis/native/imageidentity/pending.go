@@ -8,11 +8,28 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
 )
 
 type stageFailure struct{ code string }
 
 const maxConfigurationBytes = 16 << 20
+
+// A removed XML marker alone cannot prove that initialization committed.
+func initializationComplete(data []byte, buildID string) bool {
+	var proof struct {
+		BuildID          string `json:"buildId"`
+		IdentityReady    bool   `json:"identityReady"`
+		PasswordVerified bool   `json:"passwordVerified"`
+		Fingerprint      string `json:"certificateSha256"`
+		LabOnly          bool   `json:"labOnly"`
+	}
+	return safejson.Decode(data, &proof, 4096, false) == nil &&
+		regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(buildID) && proof.BuildID == buildID &&
+		proof.IdentityReady && proof.PasswordVerified && proof.LabOnly &&
+		regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(proof.Fingerprint)
+}
 
 func (e stageFailure) Error() string { return "image_identity_stage_" + e.code }
 func (e stageFailure) Unwrap() error { return ErrIdentity }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-11T01:02:19.6870203Z",
-  "phase": "rebuilt_pre_rc_image_verified_export_pending_review_quota",
+  "checkedAt": "2026-12-11T17:31:26.1722671Z",
+  "phase": "pre_rc_boot_refused_native_configuration",
   "platform": "pfSense CE 2.9.2 amd64",
   "sourceBuildId": "418684993f6847a39634c9cdce4e034f",
   "catalogSha256": "1999217eab16b02c854aaa4c6eda870045395e6742942ab232d20e4ddc71b4c6",
@@ -10,7 +10,7 @@
   "baseArchiveEntries": 9919,
   "failures": 0,
   "sourceProofSha256": "340b7e53ecbbbd32455d7146b114de0ba699f68926a3bda8326cdf200682b5c2",
-  "windowsGoChecksPassed": 320,
+  "windowsGoChecksPassed": 322,
   "goVetPassed": true,
   "factoryAssemblyPassed": true,
   "filesystemCreated": true,
@@ -100,20 +100,62 @@
     "rootFilesystemReached": true
   },
   "rebuiltPreRcImage": {
-    "hostExportPassed": false,
+    "hostExportPassed": true,
     "realBootPassed": false,
     "proofSha256": "1aa0fcc325d7538835f30833bd16eae1b0a900e8c054599bebd37135ac6d3f2e",
     "factoryAssemblyPassed": true,
     "filesystemReadbackPassed": true,
     "compressedImageVerificationPassed": true,
     "productionApproved": false,
-    "sourceBuildId": "44023c84f36e44abb3084febab3f4e27"
+    "sourceBuildId": "44023c84f36e44abb3084febab3f4e27",
+    "imageSha256": "51ed77a3f006ad4032c66476e58b11bc2f338cee9e682c2083f85e9cc40a3ba7",
+    "compressedSha256": "ae45b7137b122ca4a882e8f694fa87f1b8f7228630c8a3a27d149e790412bac1",
+    "compressedBytes": 681845300,
+    "treeSha256": "e78b1eccb1ca04716296d4eaeb37f9c0d24c101104693693974d6e16dd553272",
+    "hostDecompressionVerified": true,
+    "metadataSha256": "1b7c74fecfabb2ba36aed71358fde9e9317ebf1edb8907c1ebbbcc20774606d7",
+    "exportProofSha256": "fbdb67ccb7e4c829b617b1bb36ebc6b98b788a40ef13f0b52dbd7d58ba5dbe56",
+    "transcriptionCorrection": {
+      "explicitlyAuthorized": true,
+      "imageModified": false,
+      "originalProofSha256": "8edc1054b2ba72541a8c789c639cb68bb87c184aac654c5516a051e1e805da48",
+      "integrityChecksRelaxed": false,
+      "changes": [
+        {
+          "proposed": "d",
+          "recorded": "0",
+          "position": 28
+        },
+        {
+          "proposed": "6",
+          "recorded": "5",
+          "position": 60
+        }
+      ],
+      "diagnosticSha256": "b34e364bb98a156acf6a603df7210d244d84390e703628f1764b4c7c8793b923"
+    },
+    "bootFailureStage": "native_configuration",
+    "bootFailureProofSha256": "157e25094fb3ec750febf7d7e7f52bd42de362a74c18e95e0a76e4c52a171b83",
+    "externalNICsDisconnected": 2,
+    "nativeGPTValidationPassed": true,
+    "nativeVHDValidationPassed": true
   },
-  "validationInterruption": {
-    "reason": "automatic_approval_review_usage_limit",
-    "action": "RunFactoryExportBuild",
-    "unsafeDetermination": false,
-    "actionExecuted": false,
-    "approvalBypassed": false
+  "completionProofGate": {
+    "windowsTestsPassed": true,
+    "productionApproved": false,
+    "implemented": true,
+    "freebsdVetPassed": true,
+    "buildId": "de7d5313e48746a18ea717d664cdffba",
+    "nativeBootVerified": false,
+    "identityTestsSha256": "c471189836b2819aad289d458e8f9124cb53f484c33f19327435a13127179bca"
+  },
+  "diagnosticInterruption": {
+    "hardPowerOffCompleted": false,
+    "reason": "hyperv_refused_state_change",
+    "replacementFixturePlanned": 3,
+    "normalShutdownCompleted": false,
+    "fixture": 2,
+    "resetCompleted": false,
+    "productionApproved": false
   }
 }

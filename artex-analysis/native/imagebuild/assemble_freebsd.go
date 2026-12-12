@@ -159,7 +159,11 @@ func assemble(directory string, makeImage bool) error {
 		return ErrSource
 	}
 	inputs := map[string][]byte{}
-	for _, name := range []string{"firstboot", "stock-accounts.json", "source/offline/firstboot-config.inc", "source/offline/firstboot-native.php", "source/offline/firstboot-gate.sh", "source/offline/factory-config.inc", "source/offline/prepare-config.php"} {
+	inputNames := []string{"firstboot", "stock-accounts.json", "source/offline/firstboot-config.inc", "source/offline/firstboot-native.php", "source/offline/firstboot-recover.php", "source/offline/firstboot-gate.sh", "source/offline/factory-config.inc", "source/offline/prepare-config.php"}
+	for name := range factoryReleaseDigests {
+		inputNames = append(inputNames, "lab-release/"+name)
+	}
+	for _, name := range inputNames {
 		payload, e := readProtected(filepath.Join(media, name), 8<<20)
 		if e != nil {
 			return fmt.Errorf("%w: tools_payload_%s", e, name)
@@ -182,6 +186,14 @@ func assemble(directory string, makeImage bool) error {
 		return ErrSource
 	}
 	defer root.Close()
+	releaseInputs := map[string][]byte{}
+	for name := range factoryReleaseDigests {
+		releaseInputs[name] = inputs["lab-release/"+name]
+	}
+	if err = stageFactoryRelease(root, releaseInputs, time.Now().UTC()); err != nil {
+		return fmt.Errorf("%w: private_lab_release_staging", err)
+	}
+	fmt.Fprintln(os.Stdout, "factory_signed_lab_release_staged_private; not_installed; not_activated")
 	for name, mode := range map[string]os.FileMode{"root": 0700, "cf": 0755, "cf/conf": 0700, "dev": 0755, "proc": 0755, "var": 0755, "var/db": 0755, "var/run": 0755, "var/log": 0755, "var/tmp": os.ModeSticky | 0777, "tmp": os.ModeSticky | 0777} {
 		if root.MkdirAll(name, mode.Perm()) != nil || root.Chmod(name, mode) != nil {
 			return ErrSource
@@ -250,12 +262,13 @@ func assemble(directory string, makeImage bool) error {
 		mode os.FileMode
 	}{
 		"etc/artex-image.json": {encoded, 0444}, "etc/artex-build-stage.json": {encoded, 0444},
-		"usr/local/libexec/artex-firstboot":      {inputs["firstboot"], 0555},
-		"usr/local/libexec/artex-firstboot.php":  {inputs["source/offline/firstboot-native.php"], 0444},
-		"usr/local/libexec/artex-firstboot-gate": {inputs["source/offline/firstboot-gate.sh"], 0555},
-		"usr/local/pkg/artex_image_config.inc":   {inputs["source/offline/firstboot-config.inc"], 0444},
-		"usr/local/libexec/artex-prepare.php":    {inputs["source/offline/prepare-config.php"], 0444},
-		"usr/local/pkg/artex_factory_config.inc": {inputs["source/offline/factory-config.inc"], 0444},
+		"usr/local/libexec/artex-firstboot":             {inputs["firstboot"], 0555},
+		"usr/local/libexec/artex-firstboot.php":         {inputs["source/offline/firstboot-native.php"], 0444},
+		"usr/local/libexec/artex-firstboot-recover.php": {inputs["source/offline/firstboot-recover.php"], 0444},
+		"usr/local/libexec/artex-firstboot-gate":        {inputs["source/offline/firstboot-gate.sh"], 0555},
+		"usr/local/pkg/artex_image_config.inc":          {inputs["source/offline/firstboot-config.inc"], 0444},
+		"usr/local/libexec/artex-prepare.php":           {inputs["source/offline/prepare-config.php"], 0444},
+		"usr/local/pkg/artex_factory_config.inc":        {inputs["source/offline/factory-config.inc"], 0444},
 	}
 	for name, file := range files {
 		if stageWrite(root, name, file.data, file.mode) != nil {
@@ -277,8 +290,11 @@ func assemble(directory string, makeImage bool) error {
 	}
 	// A factory reset must repeat identity generation with both interfaces down.
 	// Replace by rename, since the seed's regular files are shared read-only.
-	factoryReset, err := root.ReadFile("cf/conf/config.xml")
-	if err != nil || len(factoryReset) > 1<<20 || stageWrite(root, "conf.default/.artex-factory-reset", factoryReset, 0600) != nil || root.Rename("conf.default/.artex-factory-reset", "conf.default/config.xml") != nil {
+	factoryReset, err := readPrivateFactoryConfiguration(root)
+	if err != nil {
+		return fmt.Errorf("%w: factory_configuration_permissions", ErrSource)
+	}
+	if stageWrite(root, "conf.default/.artex-factory-reset", factoryReset, 0600) != nil || root.Rename("conf.default/.artex-factory-reset", "conf.default/config.xml") != nil {
 		return ErrSource
 	}
 	if stageWrite(root, "etc/fstab", []byte("/dev/ufs/artexroot / ufs rw 1 1\n"), 0644) != nil {

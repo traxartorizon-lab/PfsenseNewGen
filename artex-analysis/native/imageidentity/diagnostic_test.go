@@ -7,7 +7,7 @@ import (
 )
 
 func TestNativeDiagnosticsExposeOnlyExactFixedStages(t *testing.T) {
-	for _, phase := range []string{"imports", "request", "lock", "read", "transform", "write", "readback"} {
+	for _, phase := range []string{"imports", "request", "lock", "read", "transform", "write", "permissions", "readback", "recover"} {
 		got := FailureCode(nativeConfigurationFailure("image_identity_configuration_refused:" + phase + "\n"))
 		if got != "image_identity_stage_native_configuration_"+phase {
 			t.Fatal("fixed diagnostic was not classified")

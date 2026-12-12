@@ -12,7 +12,7 @@ if(Test-Path -LiteralPath $resultPath){throw 'Run ID already used'}
 try{
  Import-Module Hyper-V -ErrorAction Stop
  $record=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\factory-boot-vm.json') -Raw|ConvertFrom-Json
- if($record.schemaVersion -ne 1 -or $record.vmId -ne $ExpectedVmId.ToString() -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-4]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Explicitly identified laboratory boot fixture required'}
+ if($record.schemaVersion -ne 1 -or $record.vmId -ne $ExpectedVmId.ToString() -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-6]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Explicitly identified laboratory boot fixture required'}
  $vm=Get-VM -Name $record.vmName
  $disks=@(Get-VMHardDiskDrive -VM $vm);$nics=@(Get-VMNetworkAdapter -VM $vm)
  if($vm.Id.ToString() -ne $ExpectedVmId.ToString() -or $vm.ConfigurationLocation -ne $record.configurationLocation -or $disks.Count -ne 1 -or $disks[0].Path -ne $record.diskPath -or $nics.Count -ne 2 -or @($nics|Where-Object {-not [string]::IsNullOrEmpty($_.SwitchName)}).Count){throw 'Exact disconnected boot-test VM required'}

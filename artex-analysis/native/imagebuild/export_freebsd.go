@@ -5,6 +5,7 @@ package imagebuild
 
 import (
 	"crypto/sha256"
+	"encoding/base32"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -18,23 +19,6 @@ import (
 
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
 )
-
-type filesystemRecord struct {
-	SchemaVersion      int    `json:"schemaVersion"`
-	BuildID            string `json:"buildId"`
-	Directory          string `json:"directory"`
-	ImagePath          string `json:"imagePath"`
-	CompressedPath     string `json:"compressedPath"`
-	TreeSHA256         string `json:"treeSha256"`
-	ImageSHA256        string `json:"imageSha256"`
-	ImageBytes         int64  `json:"imageBytes"`
-	CompressedSHA256   string `json:"compressedSha256"`
-	CompressedBytes    int64  `json:"compressedBytes"`
-	ImageCreated       bool   `json:"imageCreated"`
-	ReadbackVerified   bool   `json:"readbackVerified"`
-	LabOnly            bool   `json:"labOnly"`
-	ProductionApproved bool   `json:"productionApproved"`
-}
 
 // ExportBuild selects exactly one completed report for a pinned tools build.
 // It avoids accepting a directory or digest copied manually from a console.
@@ -56,7 +40,7 @@ func ExportBuild(buildID, exchangeID, partitionUUID string) error {
 		if e != nil || safejson.Decode(data, &record, 16384, false) != nil || record.BuildID != buildID {
 			continue
 		}
-		if selected != "" || name != record.Directory+".filesystem.json" {
+		if _, e = decodeFilesystemRecord(data, record.Directory); e != nil || selected != "" || name != record.Directory+".filesystem.json" {
 			return ErrSource
 		}
 		selected = record.Directory
@@ -82,13 +66,22 @@ func ExportFilesystem(directory, exchangeID, partitionUUID string) error {
 		return ErrSource
 	}
 	data, err := readProtected(directory+".filesystem.json", 16384)
-	var record filesystemRecord
-	if err != nil || safejson.Decode(data, &record, 16384, false) != nil || record.SchemaVersion != 1 || record.Directory != directory || !record.ImageCreated || !record.ReadbackVerified || !record.LabOnly || record.ProductionApproved || record.ImageBytes != 4<<30 || record.CompressedBytes < 1 || record.CompressedBytes >= 4<<30 || !regexp.MustCompile(`^/root/artex-ufs-build-[0-9]{1,12}/rootfs[.]ufs$`).MatchString(record.ImagePath) || record.CompressedPath != record.ImagePath+".gz" {
+	record, decodeErr := decodeFilesystemRecord(data, directory)
+	if err != nil || decodeErr != nil {
 		return fmt.Errorf("%w: export_verified_record", ErrSource)
 	}
 	for _, digest := range []string{record.TreeSHA256, record.ImageSHA256, record.CompressedSHA256} {
 		if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(digest) {
 			return ErrSource
+		}
+	}
+	var specification []byte
+	if record.SchemaVersion == 2 {
+		// The path is derived from the completed owned UFS build; no caller
+		// supplies an arbitrary specification or upgrades a legacy record.
+		specification, err = readProtected(filepath.Join(filepath.Dir(record.ImagePath), "filesystem.mtree"), maxMtreeBytes)
+		if err != nil || verifyRecordedMtree(record, specification) != nil {
+			return fmt.Errorf("%w: export_mtree_record", ErrSource)
 		}
 	}
 	if !trustedParents(filepath.Dir(record.CompressedPath), map[string]bool{}) {
@@ -175,7 +168,19 @@ func ExportFilesystem(directory, exchangeID, partitionUUID string) error {
 	if err != nil || readback != record.CompressedSHA256 || bytes != record.CompressedBytes {
 		return ErrSource
 	}
-	public := map[string]any{"schemaVersion": 1, "exchangeId": exchangeID, "sourceBuildId": record.BuildID, "treeSha256": record.TreeSHA256, "imageSha256": record.ImageSHA256, "imageBytes": record.ImageBytes, "compressedSha256": record.CompressedSHA256, "compressedBytes": record.CompressedBytes, "readbackVerified": true, "labOnly": true, "productionApproved": false}
+	public := map[string]any{"schemaVersion": record.SchemaVersion, "exchangeId": exchangeID, "sourceBuildId": record.BuildID, "treeSha256": record.TreeSHA256, "imageSha256": record.ImageSHA256, "imageBytes": record.ImageBytes, "compressedSha256": record.CompressedSHA256, "compressedBytes": record.CompressedBytes, "readbackVerified": true, "labOnly": true, "productionApproved": false}
+	if record.SchemaVersion == 2 {
+		if stageWrite(root, outputName+"/filesystem.mtree", specification, 0600) != nil {
+			return ErrSource
+		}
+		copiedSpec, e := readProtected(filepath.Join(mountPoint, outputName, "filesystem.mtree"), maxMtreeBytes)
+		if e != nil || verifyRecordedMtree(record, copiedSpec) != nil {
+			return fmt.Errorf("%w: export_mtree_readback", ErrSource)
+		}
+		public["mtreeName"] = "filesystem.mtree"
+		public["mtreeBytes"] = record.MtreeBytes
+		public["mtreeSha256"] = record.MtreeSHA256
+	}
 	encoded, err := json.Marshal(public)
 	if err != nil {
 		return ErrSource
@@ -191,5 +196,8 @@ func ExportFilesystem(directory, exchangeID, partitionUUID string) error {
 	fmt.Fprintln(os.Stdout, "factory_export_verified_and_unmounted", outputName)
 	metadataDigest := sha256.Sum256(encoded)
 	fmt.Fprintln(os.Stdout, "FACTORY_EXPORT_METADATA_SHA256", strings.ToUpper(hex.EncodeToString(metadataDigest[:])))
+	// A shorter alphabet without 0/1 avoids the previous console transcription
+	// ambiguity. This is the same digest; import verification is unchanged.
+	fmt.Fprintln(os.Stdout, "METADATA_SHA256_BASE32", base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(metadataDigest[:]))
 	return nil
 }

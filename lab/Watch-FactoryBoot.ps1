@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Path $directory|Out-Null
 Import-Module Hyper-V -ErrorAction Stop
 Add-Type -AssemblyName System.Drawing
 $record=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\factory-boot-vm.json') -Raw|ConvertFrom-Json
-if($record.schemaVersion -ne 1 -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-4]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Recorded isolated boot VM required'}
+if($record.schemaVersion -ne 1 -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-6]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Recorded isolated boot VM required'}
 $last=''
 try{
  for($index=0;$index -lt 45;$index++){

@@ -1,7 +1,7 @@
 # One elevation for the fixed, owned-VM validation. No arbitrary guest input.
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks')][string]$TestAction='RunNativePFChecks',
+ [ValidateSet('RunNativePFChecks','RunExtendedPFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks')][string]$TestAction='RunNativePFChecks',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256
 )

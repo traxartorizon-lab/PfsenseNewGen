@@ -50,9 +50,14 @@ func preparePHP(directory string, root *os.Root) error {
 	if _, err := chrootStage(directory, "/bin/sh", nil, "/etc/rc.php_ini_setup"); err != nil {
 		return fmt.Errorf("%w: php_configuration_generator", err)
 	}
-	_, err := chrootStage(directory, "/usr/local/bin/php", nil, "-r", `exit(function_exists("posix_geteuid") && extension_loaded("pfSense") && extension_loaded("xml") && extension_loaded("session") ? 0 : 1);`)
+	_, err := chrootStage(directory, "/usr/local/bin/php", nil, "-r", `exit(function_exists("posix_geteuid") && extension_loaded("pfSense") && extension_loaded("xml") && extension_loaded("session") && extension_loaded("openssl") && function_exists("openssl_x509_read") && function_exists("password_hash") ? 0 : 1);`)
 	if err != nil {
 		return fmt.Errorf("%w: php_required_extensions", err)
+	}
+	for _, script := range []string{"/usr/local/libexec/artex-firstboot.php", "/usr/local/libexec/artex-firstboot-recover.php"} {
+		if _, err = chrootStage(directory, "/usr/local/bin/php", nil, "-l", script); err != nil {
+			return fmt.Errorf("%w: php_identity_adapter_syntax", ErrSource)
+		}
 	}
 	return nil
 }

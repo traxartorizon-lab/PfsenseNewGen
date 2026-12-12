@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "scope": "Isolated synthetic TAP laboratory; no production traffic",
+  "productionApproved": false,
+  "nativeTrial": {
+    "buildId": "60e7d8f6bae046c7ae313df3310335ab",
+    "status": "failed",
+    "failure": "lab_pf_main_rules_changed",
+    "proofSha256": "80dadab60bf0d466d7fd12097bef1cd3af60a697f986712b5c3edd5f364992da",
+    "ipv6EchoBaseline": true,
+    "tcpSYNTranslated": true,
+    "tcpSYNACKReverseTranslated": true,
+    "tcpEstablishedSessionTested": false,
+    "applicationUploadTested": false,
+    "existingSessionInvalidationTested": false,
+    "cleanupCompletedByHarness": false,
+    "tapsRetainedForCleanup": true,
+    "subsequentRecovery": "Owned isolated guest was rebooted gracefully; no manual global PF flush"
+  },
+  "subsequentCodeChange": {
+    "rootFilterComparison": "Existing constrained default-deny digest normalization; semantic fields remain checked",
+    "natAndChildRulesets": "Exact comparison retained",
+    "typedAuditAdded": true,
+    "foreignRulesCleanupRemainsForbidden": true,
+    "nativeRetestPending": true
+  }
+}

@@ -3,6 +3,7 @@
  * Executed only inside the freshly reconstructed chroot, never on the source. */
 declare(strict_types=1);
 if(PHP_SAPI!=='cli' || posix_geteuid()!==0 || $argc!==1){exit(77);}
+umask(0077);
 ini_set('display_errors','0');ini_set('log_errors','0');
 $phase='metadata';ob_start();
 try{
@@ -24,6 +25,13 @@ try{
     if($file===false || $file['uid']!==0 || ($file['mode']&0170000)!==0100000 || ($file['mode']&07777)!==0600 || $file['nlink']!==1){throw new RuntimeException();}
     $phase='write';
     if(!safe_write_file($target,dump_xml_config($config,g_get('xml_rootobj')))){throw new RuntimeException();}
+    $phase='permissions';
+    clearstatcache(true,$target);
+    $file=lstat($target);
+    if($file===false || $file['uid']!==0 || ($file['mode']&0170000)!==0100000 || $file['nlink']!==1 || !chmod($target,0600)){throw new RuntimeException();}
+    clearstatcache(true,$target);
+    $file=lstat($target);
+    if($file===false || $file['uid']!==0 || ($file['mode']&0170000)!==0100000 || ($file['mode']&07777)!==0600 || $file['nlink']!==1){throw new RuntimeException();}
     unlink_if_exists(g_get('tmp_path').'/config.cache');
     $phase='readback';
     $readback=parse_xml_config($target,[g_get('xml_rootobj')]);

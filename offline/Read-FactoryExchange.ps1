@@ -6,6 +6,7 @@ $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if(-not $Apply){@{status='plan';purpose='verify_factory_export';hostMountReadOnly=$true;existingDisksModified=$false}|ConvertTo-Json -Compress;return}
 $metadataMode=-not [string]::IsNullOrEmpty($ExpectedMetadataSha256)
 if(-not $ExpectedFrameSha256 -or ($metadataMode -and -not $ExpectedBuildId) -or (-not $metadataMode -and (-not $ExpectedImageSha256 -or -not $ExpectedCompressedSha256 -or $ExpectedBuildId))){throw 'Inspected completion frame and either pinned metadata/build or both image digests required'}
+. (Join-Path $PSScriptRoot 'FactoryExportMetadata.ps1')
 Import-Module Hyper-V -ErrorAction Stop
 $vm=Get-VM -Name PfsenseLigth-Lab
 . (Join-Path $root 'lab\Assert-OwnedLabDisks.ps1')
@@ -33,23 +34,25 @@ try{
  if($binding.Path -ne $path -or $binding.DiskIdentifier.ToString() -ne $record.diskIdentifier -or -not $disk.IsReadOnly -or $disk.IsBoot -or $disk.IsSystem -or $disk.Size -ne 8GB -or $disk.Guid -ne $record.gptDiskGuid -or $partition.Guid -ne $record.partitionGuid -or ($partition|Get-Volume).FileSystemLabel -ne 'ARTEXBUILD'){throw 'Read-only exchange volume identity not proven'}
  Add-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $partition.PartitionNumber -AccessPath ($access+'\');$accessAdded=$true
  $export=Join-Path $access ('export-'+$record.exchangeId)
- $entries=@(Get-ChildItem -LiteralPath $export -Force)
- if($entries.Count -ne 2 -or @($entries|Where-Object {$_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $_.Name -notin @('filesystem.json','rootfs.ufs.gz')}).Count){throw 'Unexpected export entries'}
  $reportPath=Join-Path $export 'filesystem.json'
- if((Get-Item -LiteralPath $reportPath).Length -gt 16384){throw 'Oversized export report'}
- if($metadataMode -and (Get-FileHash -LiteralPath $reportPath).Hash.ToLowerInvariant() -cne $ExpectedMetadataSha256){throw 'Export metadata differs from the digest inspected on the guest console'}
- $report=Get-Content -LiteralPath $reportPath -Raw|ConvertFrom-Json
  if($metadataMode){$build=$ExpectedBuildId}else{$tree=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\assembled-tree.json') -Raw|ConvertFrom-Json;$build=$tree.sourceBuildId}
- if($report.schemaVersion -ne 1 -or $report.exchangeId -ne $record.exchangeId -or $report.sourceBuildId -ne $build -or (-not $metadataMode -and $report.treeSha256 -ne $tree.treeSha256) -or $report.treeSha256 -notmatch '^[a-f0-9]{64}$' -or $report.imageBytes -ne 4GB -or $report.compressedBytes -lt 1 -or $report.compressedBytes -ge 4GB -or $report.readbackVerified -ne $true -or $report.labOnly -ne $true -or $report.productionApproved -ne $false -or $report.imageSha256 -notmatch '^[a-f0-9]{64}$' -or $report.compressedSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Export does not match the pinned verified factory build'}
+ $metadataParameters=@{Path=$reportPath;ExpectedExchangeId=$record.exchangeId;ExpectedBuildId=$build;ExpectedMetadataSha256=$ExpectedMetadataSha256}
+ if(-not $metadataMode){$metadataParameters.ExpectedTreeSha256=$tree.treeSha256}
+ $report=Read-FactoryExportMetadata @metadataParameters
  if(-not $metadataMode -and ($report.imageSha256 -cne $ExpectedImageSha256 -or $report.compressedSha256 -cne $ExpectedCompressedSha256)){throw 'Export differs from the digests inspected on the guest console'}
+ Assert-FactoryExportFiles -Directory $export -Report $report
  $compressed=Join-Path $export 'rootfs.ufs.gz'
- if((Get-Item -LiteralPath $compressed).Length -ne $report.compressedBytes -or (Get-FileHash -LiteralPath $compressed).Hash.ToLowerInvariant() -ne $report.compressedSha256){throw 'Exchange compressed-image hash mismatch'}
  $destination=Join-Path $root ('artifacts\offline\exported-'+$record.exchangeId)
  if(Test-Path -LiteralPath $destination){throw 'New import directory required'}
  New-Item -ItemType Directory -Path $destination|Out-Null
  $copy=Join-Path $destination 'rootfs.ufs.gz'
  Copy-Item -LiteralPath $compressed -Destination $copy
  if((Get-FileHash -LiteralPath $copy).Hash.ToLowerInvariant() -ne $report.compressedSha256){throw 'Host copy readback mismatch'}
+ if($report.schemaVersion -eq 2){
+  $mtreeCopy=Join-Path $destination 'filesystem.mtree'
+  Copy-Item -LiteralPath (Join-Path $export 'filesystem.mtree') -Destination $mtreeCopy
+  if((Get-Item -LiteralPath $mtreeCopy).Length -ne $report.mtreeBytes -or (Get-FileHash -LiteralPath $mtreeCopy -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.mtreeSha256){throw 'Host mtree copy readback mismatch'}
+ }
  $input=[IO.File]::Open($copy,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
  $gzip=[IO.Compression.GZipStream]::new($input,[IO.Compression.CompressionMode]::Decompress,$true)
  $digest=[Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)

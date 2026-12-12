@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "reviewDate": "2026-12-11",
-  "status": "source_scan_passed_base_findings_pending",
+  "reviewDate": "2026-12-12",
+  "status": "latest_source_scan_passed_base_findings_pending",
   "productionApproved": false,
   "zeroVulnerabilityGuarantee": false,
   "scope": "Código próprio Go/JavaScript e inventário parcial da VM isolada; sem amostras maliciosas e sem teste de exploração.",
@@ -29,7 +29,7 @@
   },
   "scanner": {
     "schemaVersion": 1,
-    "checkedAt": "2026-12-11T17:26:05.6279203Z",
+    "checkedAt": "2026-12-12T19:57:55.8096757Z",
     "toolchain": "go version go1.27.5 windows/amd64",
     "scanner": "govulncheck v1.10.0",
     "scannerSha256": "09523bae6d71709c18c320ecd8dfa77be463da544c37531bb20b2090c19f4526",
@@ -37,22 +37,22 @@
     "thirdPartyJavaScriptDependencies": [],
     "targets": [
       {
-        "exitCode": 0,
-        "arch": "amd64",
-        "databaseUpdatedAt": "2026-12-10T21:46:02Z",
         "passed": true,
         "os": "freebsd",
-        "reportSha256": "aea5ba8c56691a9e795ad840ed6a781444b15ad852bf2948fcf8ecad82758ac9",
-        "findingRecords": 0
-      },
-      {
+        "findingRecords": 0,
+        "reportSha256": "096c522c1ed7b27744578e7e7775556fb742353f68723694c98b83dac184800c",
         "exitCode": 0,
         "arch": "amd64",
-        "databaseUpdatedAt": "2026-12-10T21:46:02Z",
+        "databaseUpdatedAt": "2026-12-11T21:51:05Z"
+      },
+      {
         "passed": true,
         "os": "windows",
-        "reportSha256": "59a7852f5d753867450a2d3341aca0a58bcfac00e48103da24e9ac90cfc16a97",
-        "findingRecords": 0
+        "findingRecords": 0,
+        "reportSha256": "b256ca845d7062366fdf901d9d443a6638925dbf82de673985a1dfc8124d26dc",
+        "exitCode": 0,
+        "arch": "amd64",
+        "databaseUpdatedAt": "2026-12-11T21:51:05Z"
       }
     ],
     "sourceScanPassed": true,
@@ -108,12 +108,33 @@
     "openssl": "3.5.7",
     "kernelOsreldate": 1600018
   },
+  "baseSecurityReview": {
+    "reviewDate": "2026-12-12",
+    "currentSupportedCE": "2.9.2",
+    "currentCEReleased": "2026-11-19",
+    "futureVersion": "26.10",
+    "futureVersionReleaseStatus": "TBD na tabela oficial; não selecionada para o projeto",
+    "confirmedReleaseFixes": "CE 2.9.2 atualiza PHP para 8.5.13 e nginx para 1.30.7 e incorpora correções FreeBSD. CE 2.9.1 já incorpora correções PHP/shell documentadas para versões anteriores.",
+    "vendorBackportsForRemainingFindingsVerified": false,
+    "newVendorPackagesForInstalledBuildVerified": false,
+    "verificationLimit": "Consulta pública somente leitura; Redmine #17314 exige autenticação. Não foi consultado o catálogo autenticado de pacotes da VM, nem aplicado pacote ou patch.",
+    "supportedUpdatePath": "Canal oficial em System > Update. Em CE 2.9.2, atualizar o pacote System Patches pela branch da versão instalada e revisar somente os patches recomendados aplicáveis. O mecanismo não comprova correções de bibliotecas binárias.",
+    "futureUpdatePath": "A documentação de 26.10 descreve migração para pkgbase e atualizações pela GUI; essa versão ainda precisa de validação de compatibilidade da integração.",
+    "sources": [
+      "https://docs.netgate.com/pfsense/en/latest/releases/versions.html",
+      "https://docs.netgate.com/pfsense/en/latest/releases/26-07-2_2-9-2.html",
+      "https://docs.netgate.com/pfsense/en/latest/releases/26-07-1_2-9-1.html",
+      "https://docs.netgate.com/pfsense/en/latest/development/patches/recommended-update.html",
+      "https://docs.netgate.com/pfsense/en/latest/install/upgrade-guide.html",
+      "https://docs.netgate.com/pfsense/en/latest/releases/26-10.html"
+    ]
+  },
   "findings": [
     {
       "component": "Node.js 24/26",
       "mitigation": "Node restrito aos testes offline; driver --openai bloqueado por SECURITY-NODE.json.networkAnalysisApproved=false antes de chamadas ao provedor.",
       "source": "https://nodejs.org/en/blog/vulnerability/december-2026-security-releases",
-      "status": "HIGH anunciado, correção prevista para 2026-12-09 ainda pendente"
+      "status": "Correção publicada em 2026-12-09; runner local 24.24.0 com checksum oficial e Authenticode conferidos, conforme SECURITY-NODE.json"
     },
     {
       "mitigation": "ssl_early_data ausente no arquivo webConfigurator e em todos os seus includes observados; padrão upstream off. nginx -t -c passou; configuração não alterada.",
@@ -125,9 +146,27 @@
       "source": "https://nginx.org/en/security_advisories.html"
     },
     {
+      "component": "nginx 1.30.7_3 / correções upstream de 2026-12-09",
+      "status": "Versão upstream na faixa afetada; recursos ativos e backports do pacote Netgate ainda precisam ser comprovados",
+      "potentialCVEs": [
+        "CVE-2026-137663",
+        "CVE-2026-141128",
+        "CVE-2026-141132",
+        "CVE-2026-141133",
+        "CVE-2026-141135",
+        "CVE-2026-141138"
+      ],
+      "upstreamFixed": "1.30.9 / 1.31.11",
+      "applicability": "Triar subrequests ao descartar corpo, TLS 1.3 keepalive, underscores_in_headers com backends, variáveis em root/alias, HTTP/3 com OCSP e módulo MP4. O teste anterior de ssl_early_data cobre somente CVE-2026-132779.",
+      "source": "https://nginx.org/en/CHANGES-1.30",
+      "vendorFixVerified": false
+    },
+    {
       "component": "OpenSSL 3.5.7",
       "source": "https://www.openssl-library.org/news/openssl-3.5-notes/index.html",
-      "status": "Versão anterior a correções upstream 3.5.8, 3.5.9 e 3.5.10; aplicabilidade e backports do pfSense pendentes"
+      "status": "Correções upstream disponíveis em 3.5.8, 3.5.9 e 3.5.10 (última publicada em 2026-12-01); aplicabilidade e backports do pfSense pendentes",
+      "upstreamFixedBaseline": "3.5.10",
+      "vendorFixVerified": false
     },
     {
       "component": "Expat 2.10.0",
@@ -137,7 +176,9 @@
         "CVE-2026-128241",
         "CVE-2026-134703"
       ],
-      "status": "Correções upstream 2.11.0; verificar uso das APIs afetadas e backports do pacote pfSense antes de concluir vulnerabilidade efetiva"
+      "status": "Correções upstream disponíveis em 2.11.0, publicada em 2026-11-23; backports do pacote pfSense não comprovados",
+      "applicability": "CVE-2026-124317 depende de XML_SetUnknownEncodingHandler; CVE-2026-128241 afeta xmlwf -d em diretório gravável por terceiros; CVE-2026-134703 envolve UTF-16 malformado e o comportamento dos handlers. Esses caminhos ainda não foram comprovados na integração.",
+      "vendorFixVerified": false
     },
     {
       "component": "Kernel, PHP, demais pacotes e configuração",
@@ -147,15 +188,15 @@
   ],
   "limits": [
     "O govulncheck detecta símbolos vulneráveis conhecidos nos alvos analisados, não todas as falhas do código.",
-    "A base Go consultada informa atualização em 2026-12-04, anterior às correções Go de 2026-12-08; a toolchain foi atualizada pelo boletim oficial independentemente do resultado do scanner.",
+    "A base Go consultada informa atualização em 2026-12-11; a toolchain Go 1.27.5 também foi verificada pelo boletim oficial.",
     "Matching de versão upstream é triagem: backports e uso do recurso afetado precisam ser verificados no pfSense.",
     "Os componentes do auditor são ferramentas de desenvolvimento, separados das dependências da aplicação.",
     "Nenhuma biblioteca do pfSense foi substituída por pacote genérico; atualizações devem vir do canal compatível do fornecedor.",
     "Os arquivos históricos de validação e seus hashes foram preservados."
   ],
   "nextActions": [
-    "Confirmar patches/backports de OpenSSL, Expat, nginx e kernel no build alvo via canal oficial pfSense.",
-    "Revisar os patches Node quando publicados, atualizar e repetir os testes antes de habilitar o driver online.",
+    "Consultar sem instalar o catálogo oficial da branch CE 2.9.2 e confrontar revisões/checksums dos pacotes instalados com correções ou backports de OpenSSL, Expat, nginx e kernel; validar a configuração e bibliotecas efetivamente usadas antes de concluir exposição.",
+    "Manter o Node corrigido e validar a integração antes de habilitar o driver online; networkAnalysisApproved continua false.",
     "Integrar o serviço NOC e validar credenciais de peer, persistência real, autorização e CSRF no webConfigurator antes de habilitar controles operacionais."
   ],
   "latestSourceChecks": {
@@ -166,11 +207,21 @@
     "windowsGoPassed": 320
   },
   "latestCodeChecks": {
-    "totalPassed": 322,
-    "topLevelPassed": 170,
-    "status": "passed",
-    "checkedAt": "2026-12-11T17:25:12.6389368Z",
-    "proofSha256": "076e121cea8ced4bdf5030bbf710755c5036fba08af4b01c73c3726bd75f4277",
-    "freebsdVetPassed": true
-  }
+    "freebsdCompilationPassed": true,
+    "nativePHPValidated": false,
+    "nativeBootValidated": false,
+    "totalPassed": 481,
+    "freebsdVetPassed": null,
+    "scope": "Windows Go tests, compilation and vet; FreeBSD cross-compilation. No native boot or PHP execution covered by this build.",
+    "proofPath": "artifacts/native/db2239d5b4a64661aaf3cd74594401da/tests.jsonl",
+    "proofSha256": "ba3d5dce688e6bdf9dbc0dd038fd4830da5311936281d6c9b970284da5bee83c",
+    "buildId": "db2239d5b4a64661aaf3cd74594401da",
+    "topLevelPassed": 211,
+    "windowsCompilationPassed": true,
+    "windowsVetPassed": true,
+    "checkedAt": "2026-12-12T19:57:44.9529159Z",
+    "status": "passed"
+  },
+  "scannerRevalidationPendingAfterRecoveryChanges": false,
+  "scannerRevalidationPendingAfterLatestLabChanges": false
 }

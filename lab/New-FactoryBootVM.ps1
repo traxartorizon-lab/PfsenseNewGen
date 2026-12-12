@@ -1,6 +1,6 @@
 # New VM and new regular VHD only. Both NICs remain disconnected.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,[ValidateRange(1,4)][int]$Instance=1,[switch]$PauseForDiagnostics)
+param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,[ValidateRange(1,6)][int]$Instance=1,[switch]$PauseForDiagnostics)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $resultPath=Join-Path $root ('artifacts\lab-setup\'+$RunId+'.json')

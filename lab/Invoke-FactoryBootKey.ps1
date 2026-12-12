@@ -1,7 +1,7 @@
 # Fixed diagnostic inputs for the explicitly identified, disconnected boot VM.
 [CmdletBinding()]
 param(
- [ValidateSet('Snapshot','StartPaused','AdvancePaused','BootSingleUser','BootLoader','LoaderSingleUser','RootShell','ProbeEmptyRequest','NoVLAN','AssignWAN','AssignLAN','SkipOptional','Confirm')][string]$Action='Snapshot',
+ [ValidateSet('Snapshot','StartPaused','DiscardPausedDiagnostic','AdvancePaused','BootSingleUser','BootLoader','LoaderSingleUser','RootShell','ProbeEmptyRequest','NoVLAN','AssignWAN','AssignLAN','SkipOptional','Confirm')][string]$Action='Snapshot',
  [ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId,
  [Parameter(Mandatory=$true)][guid]$ExpectedVmId
@@ -14,7 +14,7 @@ try{
  if($Action -notin @('Snapshot','StartPaused') -and -not $ExpectedFrameSha256){throw 'Previously inspected console frame required'}
  Import-Module Hyper-V -ErrorAction Stop
  $record=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\factory-boot-vm.json') -Raw|ConvertFrom-Json
- if($record.schemaVersion -ne 1 -or $record.vmId -ne $ExpectedVmId.ToString() -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-4]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Owned disconnected boot-test VM required'}
+ if($record.schemaVersion -ne 1 -or $record.vmId -ne $ExpectedVmId.ToString() -or $record.vmName -notmatch '^PfsenseLigth-FactoryBoot[1-6]$' -or $record.configurationLocation -ne (Join-Path $root ('lab\vm\'+$record.vmName)) -or $record.diskPath -notmatch ('^'+[regex]::Escape($root)+'[\\/]artifacts[\\/]offline[\\/]bootfixture-[0-9]{1,12}[\\/]boot-disk[.]vhd$') -or $record.labOnly -ne $true -or $record.productionApproved -ne $false){throw 'Owned disconnected boot-test VM required'}
  $vm=Get-VM -Name $record.vmName
  $disks=@(Get-VMHardDiskDrive -VM $vm);$nics=@(Get-VMNetworkAdapter -VM $vm)
  if($vm.Id.ToString() -ne $record.vmId -or $vm.ConfigurationLocation -ne $record.configurationLocation -or $disks.Count -ne 1 -or $disks[0].Path -ne $record.diskPath -or $nics.Count -ne 2 -or @($nics|Where-Object {-not [string]::IsNullOrEmpty($_.SwitchName)}).Count){throw 'Boot VM ownership or disconnected topology changed'}
@@ -59,9 +59,16 @@ try{
  $before=Capture (Join-Path $root 'artifacts\offline\boot-menu-current.png')
  if($Action -notin @('Snapshot','StartPaused')){
   if($before -ne $ExpectedFrameSha256){throw 'Boot frame changed; inspect before retrying'}
+  if($Action -eq 'DiscardPausedDiagnostic'){
+   if($record.vmId -ne 'b9267425-5839-4721-ae09-9d3efed00402' -or $record.vmName -ne 'PfsenseLigth-FactoryBoot3' -or $record.diagnosticOnly -ne $true -or $vm.State.ToString() -ne 'Paused'){throw 'Only the explicitly paused third diagnostic fixture can be powered off'}
+   Stop-VM -VM $vm -TurnOff -Force -Confirm:$false
+   $result=@{status=(Get-VM -Name $vm.Name).State.ToString();vmId=$record.vmId;diagnosticOnly=$true;hardPowerOffUsed=$true;otherVMsModified=$false;bootVerified=$false;productionApproved=$false}
+   [IO.File]::WriteAllText($resultPath,($result|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+   return
+  }
   if($Action -in @('AdvancePaused','BootSingleUser','BootLoader','LoaderSingleUser','RootShell','ProbeEmptyRequest')){
    if($vm.State.ToString() -ne 'Paused'){throw 'Inspected paused frame required'}
-   Resume-VM -Name $vm.Name
+   if($Action -ne 'BootLoader'){Resume-VM -Name $vm.Name}
   }
   $keyboards=@($system.GetRelated('Msvm_Keyboard'))
   if($keyboards.Count -ne 1){throw 'Unique guest keyboard required'}
@@ -91,6 +98,7 @@ try{
    try{if($keyboards[0].TypeKey([uint32]$key).ReturnValue -ne 0){throw 'Fixed guest key not confirmed'}}finally{if($shift){$null=$keyboards[0].ReleaseKey([uint32]0x10)}}
   }
   if($Action -notin @('AdvancePaused','BootLoader') -and $keyboards[0].TypeKey([uint32]0x0D).ReturnValue -ne 0){throw 'Guest answer not submitted'}
+  if($Action -eq 'BootLoader'){Resume-VM -Name $vm.Name}
   if($Action -eq 'AdvancePaused'){Start-Sleep -Seconds 10}else{Start-Sleep -Seconds 2}
   if($Action -in @('AdvancePaused','BootSingleUser','BootLoader','LoaderSingleUser','RootShell','ProbeEmptyRequest')){Suspend-VM -Name $vm.Name}
  }

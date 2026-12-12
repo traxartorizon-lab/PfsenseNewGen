@@ -16,11 +16,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"time"
 	"unicode/utf16"
-
-	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
 )
 
 const diskBytes int64 = 8 << 30
@@ -47,6 +44,9 @@ type sourceRecord struct {
 	HostDecompressionVerified bool   `json:"hostDecompressionVerified"`
 	BootableInstallerCreated  bool   `json:"bootableInstallerCreated"`
 	RelativeDirectory         string `json:"relativeDirectory"`
+	MtreeName                 string `json:"mtreeName,omitempty"`
+	MtreeBytes                int64  `json:"mtreeBytes,omitempty"`
+	MtreeSHA256               string `json:"mtreeSha256,omitempty"`
 }
 
 func randomUUID() ([16]byte, error) {
@@ -154,14 +154,12 @@ func Build(project string) (result map[string]any, err error) {
 	}
 	data, err := io.ReadAll(io.LimitReader(metadata, 16385))
 	metadata.Close()
-	var record sourceRecord
-	if err != nil || safejson.Decode(data, &record, 16384, false) != nil || record.SchemaVersion != 1 || !record.LabOnly || record.ProductionApproved || !record.ReadbackVerified || !record.HostDecompressionVerified || record.BootableInstallerCreated || record.ImageBytes != rootBytes || record.CompressedBytes < 1 || record.CompressedBytes >= rootBytes || !regexp.MustCompile(`^[a-f0-9]{32}$`).MatchString(record.ExchangeID) || record.RelativeDirectory != `artifacts\offline\exported-`+record.ExchangeID {
+	record, decodeErr := decodeSourceRecord(data)
+	if err != nil || decodeErr != nil {
 		return nil, ErrInput
 	}
-	for _, value := range []string{record.ImageSHA256, record.CompressedSHA256, record.TreeSHA256} {
-		if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(value) {
-			return nil, ErrInput
-		}
+	if err = verifySourceMtree(root, record); err != nil {
+		return nil, err
 	}
 	compressed, err := root.Open("artifacts/offline/exported-" + record.ExchangeID + "/rootfs.ufs.gz")
 	if err != nil {
@@ -284,6 +282,11 @@ func Build(project string) (result map[string]any, err error) {
 		return nil, err
 	}
 	result = map[string]any{"schemaVersion": 1, "purpose": "isolated_factory_boot_fixture", "relativeDirectory": relative, "vhdSha256": actual, "vhdBytes": count, "virtualSizeBytes": diskBytes, "diskGuid": uuidText(ids[0]), "efiPartitionGuid": uuidText(ids[1]), "rootPartitionGuid": uuidText(ids[2]), "vhdId": uuidText(ids[3]), "sourceImageSha256": record.ImageSHA256, "sourceTreeSha256": record.TreeSHA256, "rootReadbackVerified": true, "labOnly": true, "bootVerified": false, "isInstallerISO": false, "filesystemIDRotationApplied": false, "productionApproved": false}
+	result["sourceMetadataSchemaVersion"] = record.SchemaVersion
+	result["sourceMtreeTransportVerified"] = record.SchemaVersion == 2
+	if record.SchemaVersion == 2 {
+		result["sourceMtreeSha256"] = record.MtreeSHA256
+	}
 	encoded, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return nil, err

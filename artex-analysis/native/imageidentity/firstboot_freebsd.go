@@ -90,6 +90,53 @@ func privateWrite(root *os.Root, name string, data []byte) error {
 	return nil
 }
 
+// Private state is bounded, owned by root and never followed through a link.
+// Compare the opened file too, so an atomic replacement cannot change the
+// object whose protection was checked.
+func privateRead(root *os.Root, name string, maximum int64) ([]byte, bool, error) {
+	info, err := root.Lstat(name)
+	if os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, ErrIdentity
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != 0 || stat.Nlink != 1 || !info.Mode().IsRegular() || info.Mode() != 0600 || info.Size() < 0 || info.Size() > maximum {
+		return nil, false, ErrIdentity
+	}
+	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, false, ErrIdentity
+	}
+	defer f.Close()
+	actual, err := f.Stat()
+	if err != nil || !os.SameFile(info, actual) {
+		return nil, false, ErrIdentity
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maximum+1))
+	if err != nil || int64(len(data)) != info.Size() {
+		return nil, false, ErrIdentity
+	}
+	return data, true, nil
+}
+
+func readInitializationPlan(root *os.Root, image imageMetadata) (initializationState, initializationJournal, error) {
+	configuration, exists, err := privateRead(root, "config.xml", maxConfigurationBytes)
+	if err != nil || !exists {
+		return initializationNew, initializationJournal{}, stageFailure{"gate_configuration"}
+	}
+	proof, exists, err := privateRead(root, "artex-image-proof.json", 4096)
+	if err != nil {
+		return initializationNew, initializationJournal{}, stageFailure{"gate_completion_proof"}
+	}
+	state, journal, err := planInitialization(configuration, proof, exists, image.BuildID, image.Profile)
+	if err != nil {
+		return initializationNew, initializationJournal{}, stageFailure{"gate_completion_proof"}
+	}
+	return state, journal, nil
+}
+
 type privateOutput struct {
 	bytes.Buffer
 	exceeded bool
@@ -111,7 +158,7 @@ func Initialize() error {
 	if err != nil || self != "/usr/local/libexec/artex-firstboot" || os.Getuid() != 0 || os.Geteuid() != 0 {
 		return stageFailure{"runtime_identity"}
 	}
-	for _, name := range []string{self, "/etc/artex-image.json", "/usr/local/bin/php", "/usr/local/libexec/artex-firstboot.php", "/usr/local/pkg/artex_image_config.inc"} {
+	for _, name := range []string{self, "/etc/artex-image.json", "/usr/local/bin/php", "/usr/local/libexec/artex-firstboot.php", "/usr/local/libexec/artex-firstboot-recover.php", "/usr/local/pkg/artex_image_config.inc"} {
 		if !protected(name, false) {
 			return stageFailure{"runtime_files"}
 		}
@@ -157,6 +204,13 @@ func Initialize() error {
 	if !ok || owner.Uid != 0 || owner.Nlink != 1 || !stat.Mode().IsRegular() || stat.Mode().Perm() != 0600 || syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB) != nil {
 		return stageFailure{"configuration_lock"}
 	}
+	state, journal, err := readInitializationPlan(root, image)
+	if err != nil {
+		return err
+	}
+	if state == initializationReady {
+		return nil
+	}
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		return stageFailure{"interface_inventory"}
@@ -172,6 +226,35 @@ func Initialize() error {
 	if len(physical) < 2 || len(physical) > 16 {
 		return stageFailure{"physical_interface_count"}
 	}
+	if state == initializationRecover {
+		present := map[string]bool{}
+		for _, name := range physical {
+			present[name] = true
+		}
+		if !present[journal.WAN] || !present[journal.LAN] {
+			return stageFailure{"recovery_interfaces"}
+		}
+		credential, exists, err := privateRead(root, "artex-initial-access.txt", 4096)
+		if err != nil || !exists {
+			return stageFailure{"recovery_credential"}
+		}
+		password, err := recoveryPassword(credential)
+		if err != nil {
+			return stageFailure{"recovery_credential"}
+		}
+		request := struct {
+			BuildID     string `json:"buildId"`
+			Profile     string `json:"profile"`
+			WAN         string `json:"wan"`
+			LAN         string `json:"lan"`
+			Password    string `json:"password"`
+			Fingerprint string `json:"certificateSha256"`
+		}{image.BuildID, image.Profile, journal.WAN, journal.LAN, password, journal.Fingerprint}
+		if err := configurationAdapter("/usr/local/libexec/artex-firstboot-recover.php", request, journal.Fingerprint); err != nil {
+			return err
+		}
+		return finishInitialization(root, conf, image.BuildID, journal.Fingerprint)
+	}
 	password, err := Password()
 	if err != nil {
 		return err
@@ -184,9 +267,12 @@ func Initialize() error {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}{"admin", password})
-	// Invalidate any earlier factory-reset proof before PHP can remove its XML
-	// marker. The directory sync below commits this before invoking PHP.
-	if privateWrite(root, "artex-image-proof.json", []byte("{\"identityReady\":false}\n")) != nil {
+	// Invalidate any earlier factory-reset proof with a recoverable journal.
+	// The directory sync below commits both journal and credential before PHP
+	// can remove the XML marker. The journal itself contains no secret.
+	journal = initializationJournal{BuildID: image.BuildID, Profile: image.Profile, WAN: physical[0], LAN: physical[1], Fingerprint: identity.CertificateSHA256, LabOnly: true}
+	encodedJournal, err := json.Marshal(journal)
+	if err != nil || privateWrite(root, "artex-image-proof.json", append(encodedJournal, '\n')) != nil {
 		return stageFailure{"private_proof_invalidate"}
 	}
 	if privateWrite(root, "artex-initial-access.txt", append(credential, '\n')) != nil {
@@ -211,13 +297,20 @@ func Initialize() error {
 		PrivateKey  string `json:"privateKey"`
 		Fingerprint string `json:"certificateSha256"`
 	}{image.BuildID, image.Profile, physical[0], physical[1], password, identity.CertificatePEM, identity.PrivateKeyPEM, identity.CertificateSHA256}
+	if err := configurationAdapter("/usr/local/libexec/artex-firstboot.php", request, identity.CertificateSHA256); err != nil {
+		return err
+	}
+	return finishInitialization(root, conf, image.BuildID, identity.CertificateSHA256)
+}
+
+func configurationAdapter(program string, request any, fingerprint string) error {
 	input, err := json.Marshal(request)
 	if err != nil {
 		return ErrIdentity
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/local/bin/php", "-d", "display_errors=0", "-d", "log_errors=0", "/usr/local/libexec/artex-firstboot.php")
+	cmd := exec.CommandContext(ctx, "/usr/local/bin/php", "-d", "display_errors=0", "-d", "log_errors=0", program)
 	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin", "LC_ALL=C"}
 	cmd.Stdin = bytes.NewReader(input)
@@ -231,16 +324,48 @@ func Initialize() error {
 		OK          bool   `json:"ok"`
 		Fingerprint string `json:"certificateSha256"`
 	}
-	if safejson.Decode(response.Bytes(), &result, 4096, false) != nil || !result.OK || result.Fingerprint != identity.CertificateSHA256 {
+	if safejson.Decode(response.Bytes(), &result, 4096, false) != nil || !result.OK || result.Fingerprint != fingerprint {
 		return stageFailure{"native_configuration_readback"}
 	}
+	return nil
+}
+
+func finishInitialization(root *os.Root, conf, buildID, fingerprint string) error {
+	// Adapter readback proves the contents, while fsync commits the XML before
+	// a ready proof can become durable. A crash here still leaves the journal.
+	configuration, err := root.OpenFile("config.xml", os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return stageFailure{"configuration_sync"}
+	}
+	info, err := configuration.Stat()
+	if err != nil {
+		configuration.Close()
+		return stageFailure{"configuration_sync"}
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != 0 || stat.Nlink != 1 || !info.Mode().IsRegular() || info.Mode() != 0600 || configuration.Sync() != nil {
+		configuration.Close()
+		return stageFailure{"configuration_sync"}
+	}
+	if configuration.Close() != nil {
+		return stageFailure{"configuration_sync"}
+	}
+	directory, err := os.Open(conf)
+	if err != nil {
+		return stageFailure{"configuration_sync"}
+	}
+	if directory.Sync() != nil {
+		directory.Close()
+		return stageFailure{"configuration_sync"}
+	}
+	directory.Close()
 	proof, _ := json.Marshal(struct {
 		BuildID          string `json:"buildId"`
 		IdentityReady    bool   `json:"identityReady"`
 		PasswordVerified bool   `json:"passwordVerified"`
 		Fingerprint      string `json:"certificateSha256"`
 		LabOnly          bool   `json:"labOnly"`
-	}{image.BuildID, true, true, identity.CertificateSHA256, true})
+	}{buildID, true, true, fingerprint, true})
 	if privateWrite(root, "artex-image-proof.json", append(proof, '\n')) != nil {
 		return stageFailure{"private_proof_write"}
 	}
@@ -254,7 +379,7 @@ func Initialize() error {
 	}
 	directory.Close()
 	if console, e := os.OpenFile("/dev/console", os.O_WRONLY, 0); e == nil {
-		fmt.Fprintln(console, "ARTEX_IMAGE_IDENTITY_READY", identity.CertificateSHA256)
+		fmt.Fprintln(console, "ARTEX_IMAGE_IDENTITY_READY", fingerprint)
 		fmt.Fprintln(console, "Initial credential: /conf/artex-initial-access.txt (local root console)")
 		console.Close()
 	}
@@ -286,38 +411,17 @@ func Pending() (bool, error) {
 		return false, stageFailure{"gate_metadata"}
 	}
 	conf, err := filepath.EvalSymlinks("/conf")
-	if err != nil || conf != "/cf/conf" && conf != "/conf" || !protected(conf, true) || !protected(filepath.Join(conf, "config.xml"), false) {
+	if err != nil || conf != "/cf/conf" && conf != "/conf" || !protected(conf, true) {
 		return false, stageFailure{"gate_configuration"}
 	}
-	file, err = os.Open(filepath.Join(conf, "config.xml"))
+	root, err := os.OpenRoot(conf)
 	if err != nil {
 		return false, stageFailure{"gate_configuration"}
 	}
-	data, err = io.ReadAll(io.LimitReader(file, maxConfigurationBytes+1))
-	file.Close()
+	defer root.Close()
+	state, _, err := readInitializationPlan(root, image)
 	if err != nil {
-		return false, stageFailure{"gate_configuration"}
+		return false, err
 	}
-	pending, err := PendingConfiguration(data, image.BuildID)
-	if err != nil || pending {
-		return pending, err
-	}
-	proofPath := filepath.Join(conf, "artex-image-proof.json")
-	if !protected(proofPath, false) {
-		return false, stageFailure{"gate_completion_proof"}
-	}
-	info, err := os.Lstat(proofPath)
-	if err != nil || info.Mode() != 0600 {
-		return false, stageFailure{"gate_completion_proof"}
-	}
-	file, err = os.Open(proofPath)
-	if err != nil {
-		return false, stageFailure{"gate_completion_proof"}
-	}
-	proof, err := io.ReadAll(io.LimitReader(file, 4097))
-	file.Close()
-	if err != nil || !initializationComplete(proof, image.BuildID) {
-		return false, stageFailure{"gate_completion_proof"}
-	}
-	return false, nil
+	return state != initializationReady, nil
 }

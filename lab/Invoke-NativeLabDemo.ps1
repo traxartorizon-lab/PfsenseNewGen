@@ -2,7 +2,7 @@
 Fixed FreeBSD guest commands, not Windows desktop or authentication automation. #>
 [CmdletBinding()]
 param(
- [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectSecurity','InspectBuild','InspectOfflineSource','InspectOfflinePackages','InspectFactoryMetadata','InspectFactoryFilesystem','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
+ [ValidateSet('RunNativeDemo','RunLocalSourceChecks','RunAutomationChecks','RunNOCChecks','RunNativePFChecks','RunExtendedPFChecks','RunNativeAuthChecks','RunValidationSuite','RunInstallerChecks','RunReleaseTrustChecks','RunSupervisorChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks','RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryCryptoProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','RunGatewayChecks','ExitShell','RebootGuest','InspectFirewall','InspectLabTools','InspectPFPreflight','InspectExtendedPFPreflight','InspectExtendedPFState','InspectSecurity','InspectBuild','InspectOfflineSource','InspectOfflinePackages','InspectFactoryMetadata','InspectFactoryFilesystem','InspectFactoryPHPRuntime','InspectFactoryIdentityPermissions','InspectNativeRules','InspectNativeRuntime','CleanupLabAnchor')][string]$Action='RunNativeDemo',
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedFrameSha256,
  [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{32}$')][string]$RunId
 )
@@ -22,8 +22,24 @@ try {
  & (Join-Path $PSScriptRoot 'Invoke-LabMenu.ps1') -RunId $snapshotId -Action Snapshot
  $snapshot=Get-Content -LiteralPath (Join-Path $root ('artifacts\lab-setup\'+$snapshotId+'.json')) -Raw | ConvertFrom-Json
  if ($snapshot.status -ne 'captured' -or $snapshot.frameSha256 -ne $ExpectedFrameSha256) { throw 'Guest frame changed; inspect before retry.' }
+ if($Action -eq 'InspectExtendedPFState'){
+  # Preserve evidence before the operator elects to reboot the isolated guest.
+  # Read-only: no attempt to reconstruct lost ownership or flush foreign rules.
+  $body='printf "EXT_ROOT_FILTER_SHA256 "; /sbin/pfctl -sr | /sbin/sha256 -q; printf "EXT_ROOT_NAT_SHA256 "; /sbin/pfctl -sn | /sbin/sha256 -q; /sbin/pfctl -sr | /usr/bin/grep "Default deny rule"; printf "EXT_FILTER_CHILDREN\n"; /sbin/pfctl -a userrules -s Anchors; printf "EXT_NAT_CHILDREN\n"; /sbin/pfctl -a natearly -s Anchors; printf "EXT_TAPS\n"; for i in $(/sbin/ifconfig -l); do case "$i" in tap[0-9]*) /sbin/ifconfig "$i" | /usr/bin/head -n 1;; esac; done; printf "EXT_READONLY_DONE\n"'
+  $command='/bin/sh -c '+[char]39+$body+[char]39
+ }elseif($Action -eq 'InspectExtendedPFPreflight'){
+  # Read-only: absent hooks remain absent; the harness must refuse them.
+  $command='/sbin/pfctl -sr | /usr/bin/grep "^anchor "; /sbin/pfctl -sn | /usr/bin/grep "^nat-anchor "; /sbin/sysctl net.inet.ip.forwarding net.inet6.ip6.forwarding; /sbin/ifconfig -l'
+ }elseif($Action -eq 'InspectFactoryIdentityPermissions'){
+  # Fixed, read-only inspection of the sealed 5a image staging tree. Never
+  # display XML contents, credentials, private keys, or active configuration.
+  $body='d=/root/artex-image-stage-843130278; printf "FACTORY_SAFE_WRITE_SOURCE\n"; /usr/bin/grep -n -A 55 "^function safe_write_file" "$d/etc/inc/util.inc" "$d/etc/inc/functions.inc" | /usr/bin/head -n 80; printf "FACTORY_IDENTITY_PERMISSIONS\n"; /usr/bin/stat -f "%N %u %Lp %l %z" "$d/cf" "$d/cf/conf" "$d/cf/conf/config.xml" "$d/conf.default/config.xml"; printf "FACTORY_IDENTITY_PERMISSIONS_DONE\n"'
+  $command='/bin/sh -c '+[char]39+$body+[char]39
+ }elseif($Action -eq 'InspectFactoryPHPRuntime'){
+  $command='/usr/bin/sed -n "1,180p" /root/artex-image-stage-3405673155/etc/rc.php_ini_setup; /bin/ls -l /root/artex-image-stage-3405673155/var/run/ld-elf.so.hints /root/artex-image-stage-3405673155/usr/local/etc/php.ini'
+ }else{
  if ($Action -eq 'InspectBuild') { $command='/bin/df -h /; /sbin/mount | /usr/bin/head -n 3; /bin/ls -l /usr/sbin/makefs /usr/bin/mkimg /usr/sbin/chroot; /usr/bin/grep -E "url|mirror_type" /usr/local/etc/pkg/repos/pfSense.conf' } elseif ($Action -eq 'InspectSecurity') { $command='/bin/cat /etc/version; /usr/bin/uname -K; /usr/bin/grep -nE "ssl_early_data|^[[:space:]]*include[[:space:]]" /var/etc/nginx-webConfigurator.conf /usr/local/etc/nginx/mime.types /usr/local/etc/nginx/fastcgi_params; /usr/local/sbin/nginx -t -c /var/etc/nginx-webConfigurator.conf; /usr/local/bin/php -v | /usr/bin/head -n 1; /usr/local/sbin/nginx -v; /usr/bin/openssl version; /usr/local/sbin/pkg query "%n %v" | /usr/bin/grep -E "^(pfSense-base|pfSense-kernel|php|nginx|openssl|suricata|snort|curl|libxml2|expat) "' } elseif ($Action -eq 'CleanupLabAnchor') { $command='/sbin/pfctl -a userrules/artex_lab -F rules && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T kill && /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T kill' } elseif ($Action -eq 'ExitShell') { $command='exit' } elseif ($Action -eq 'RebootGuest') { $command='/sbin/shutdown -r now' } elseif ($Action -eq 'InspectFirewall') { $command='/sbin/pfctl -sr | /usr/bin/grep anchor; /sbin/sysctl kern.features.vimage; /sbin/ifconfig -C' } elseif ($Action -eq 'InspectPFPreflight') { $command='/bin/ls -ld /var /var/run /var/run/pfsense-ligth-labpf.lock; /sbin/pfctl -a userrules/artex_lab -sr; /sbin/pfctl -a userrules/artex_lab -s Tables; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_SOURCES -T show; /sbin/pfctl -a userrules/artex_lab -t AI_SUSPECT_DESTS -T show' } elseif ($Action -eq 'InspectLabTools') { $command='/bin/ls -ld /sbin/ifconfig /usr/sbin/jail /usr/sbin/jexec /usr/sbin/jls /sbin/ping /sbin/sysctl /sbin/kldload /boot/kernel/if_epair.ko' } else {
-  if($Action -notin @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','InspectFactoryMetadata','InspectFactoryFilesystem')){
+  if($Action -notin @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryCryptoProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild','InspectFactoryMetadata','InspectFactoryFilesystem')){
   $build=Get-Content -LiteralPath (Join-Path $root 'artifacts\native\latest-build.json') -Raw | ConvertFrom-Json
   if ($build.status -ne 'built' -or $build.relativeDirectory -notmatch '^artifacts[\\/]native[\\/][a-f0-9]{32}$' -or $build.freebsdSha256 -notmatch '^[a-f0-9]{64}$' -or $build.manifestSha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid native build record.' }
   $image=Join-Path (Join-Path $root $build.relativeDirectory) 'pfsense-ligth-native-data.iso'
@@ -36,8 +52,16 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   if ($Action -eq 'RunGatewayChecks') {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); if mount_cd9660 -o ro /dev/cd0 "$m"; then trap "umount \"$m\" && rmdir \"$m\"" EXIT; else rmdir "$m"; exit 70; fi; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; for f in artex_noc.php artex_noc_api.php artex_noc.inc artex_noc.priv.inc tests/gateway_test.php; do /usr/local/bin/php -l "$m/source/pfsense/$f"; done; /usr/local/bin/php "$m/source/pfsense/tests/gateway_test.php"; umount "$m"; rmdir "$m"; trap - EXIT'
   }
-  if ($Action -in @('RunNOCChecks','RunNativePFChecks','RunNativeAuthChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks')) {
+  if ($Action -in @('RunNOCChecks','RunNativePFChecks','RunExtendedPFChecks','RunNativeAuthChecks','RunCollectorSourceChecks','RunCollectorAuthChecks','RunIndependentExpiryChecks')) {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; [ "$(sha256 -q "$m/pfenforce")" = "'+$build.pfEnforceSha256+'" ] || exit 72; d=/usr/local/share/pfsense-ligth-lab; [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -f %u "$d")" = 0 ] && [ "$(stat -f %Lp "$d")" = 755 ] || exit 73; for f in pfenforce policy.json eveconf.json eve.jsonl; do [ ! -L "$d/$f" ] || exit 74; install -m 0444 -o root -g wheel "$m/$f" "$d/$f"; done; chmod 0555 "$d/pfenforce"; printf "NOC_PF_LAB_RESULT\n"; env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest; umount "$m"; rmdir "$m"; trap - EXIT'
+  }
+  if ($Action -eq 'RunExtendedPFChecks') {
+   if($build.pfEnforceSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Missing extended PF verifier hash.'}
+   # The binary owns fresh TAPs and random empty children under existing PF
+   # hooks, refuses foreign rules, and retains TAPs if cleanup cannot be proved.
+   # It tests SYN/SYNACK translation only, not an established upload/session.
+   $body=$body.Replace('printf "NOC_PF_LAB_RESULT\n"; env GOMEMLIMIT=64MiB "$d/pfenforce" --noc-selftest;', 'printf "EXTENDED_PF_LAB_RESULT\n"; env GOMEMLIMIT=64MiB "$d/pfenforce" --extended-pf-selftest;')
+   if($body.IndexOf('--extended-pf-selftest') -lt 0){throw 'Extended PF verification command not present.'}
   }
   if ($Action -eq 'RunNativePFChecks') {
    $body='set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); mount_cd9660 -o ro /dev/cd0 "$m" || exit 70; trap "umount \"$m\" && rmdir \"$m\"" EXIT; [ "$(sha256 -q "$m/manifest.json")" = "'+$build.manifestSha256+'" ] || exit 71; /bin/sh "$m/source/pfsense/tests/run-native-pf.sh"'
@@ -92,7 +116,7 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   $body='set -eu; printf "PACKAGE_FILE_FORMAT\n"; /usr/local/sbin/pkg query -a "%Fp|%Fs" | /usr/bin/head -n 5; t=$(mktemp /root/.artex-pkgcheck.XXXXXXXX); chmod 0600 "$t"; s=0; /usr/local/sbin/pkg check -s -a >"$t" 2>&1 || s=$?; printf "PACKAGE_CHECK_STATUS=%s LINES=" "$s"; /usr/bin/wc -l <"$t"; /usr/bin/head -n 10 "$t"; rm "$t"; printf "PACKAGE_INSPECTION_DONE\n"'
   $command='/bin/sh -c '+[char]39+$body+[char]39
  }
- if ($Action -in @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild')) {
+ if ($Action -in @('RunFactoryPreparation','RunFactoryAssembly','RunFactoryImage','RunFactoryPHPProbe','RunFactoryCryptoProbe','RunFactoryFilesystem','RunFactoryFilesystemResume','RunFactoryExport','RunFactoryExportBuild')) {
   $tools=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\latest-tools.json') -Raw|ConvertFrom-Json
   if($tools.relativeDirectory -notmatch '^artifacts[\\/]offline[\\/]tools-[a-f0-9]{32}$' -or $tools.isoSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Factory tools media record required'}
   $image=Join-Path (Join-Path $root $tools.relativeDirectory) 'factory-tools.iso'
@@ -108,6 +132,11 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   }
   if($Action -eq 'RunFactoryPHPProbe'){
    $body=$body.Replace('env GOMEMLIMIT=192MiB "$m/imagebuild" --prepare-tree','d=$(ls -td /root/artex-image-stage-*/ | head -n 1); d=${d%/}; env GOMEMLIMIT=192MiB "$m/imagebuild" --probe-lab-php "$d"')
+  }
+  if($Action -eq 'RunFactoryCryptoProbe'){
+   $target=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\active-image-build.json') -Raw|ConvertFrom-Json
+   if($target.buildId -notmatch '^[a-f0-9]{32}$' -or $target.productionApproved -ne $false){throw 'Pinned laboratory image build required'}
+   $body=$body.Replace('env GOMEMLIMIT=192MiB "$m/imagebuild" --prepare-tree','env GOMEMLIMIT=192MiB "$m/imagebuild" --probe-lab-crypto-build '+$target.buildId)
   }
   if($Action -in @('RunFactoryFilesystem','RunFactoryFilesystemResume')){
    $assembled=Get-Content -LiteralPath (Join-Path $root 'artifacts\offline\assembled-tree.json') -Raw|ConvertFrom-Json
@@ -143,6 +172,7 @@ set -eu; m=$(mktemp -d /tmp/pfsense-ligth-media.XXXXXX); d=/usr/local/share/pfse
   if($assembled.directory -notmatch '^/root/artex-image-stage-[0-9]{1,12}$'){throw 'Recorded factory stage required'}
   $body='set -eu; d='+$assembled.directory+'; printf "IMAGE_COMPRESSED_RAW_TREE_SHA256\n"; tr "," "\n" < "$d.filesystem.json" | grep -E "imageSha256|compressedSha256|treeSha256" | sed -E "s/^.*://;s/[^a-f0-9]//g" | tr "a-f" "A-F" | fold -w 16; printf "SEALED_FACTORY_TREE_DIGEST\n"; tr "," "\n" < "$d.assembled.json" | grep "treeSha256" | sed -E "s/^.*://;s/[^a-f0-9]//g" | tr "a-f" "A-F" | fold -w 16; printf "FACTORY_DIGESTS_DONE\n"'
   $command='/bin/sh -c '+[char]39+$body+[char]39
+ }
  }
  $system=Get-WmiObject -Namespace 'root\virtualization\v2' -Class Msvm_ComputerSystem -Filter ("Name='"+$vm.Id.ToString()+"'") -ErrorAction Stop
  $keyboard=@($system.GetRelated('Msvm_Keyboard'))

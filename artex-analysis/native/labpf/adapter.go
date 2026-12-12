@@ -158,9 +158,9 @@ func absentChildQuery(args []string, stdout, stderr []byte) bool {
 		return false
 	}
 	if len(args) == 3 {
-		return args[0] == "-a" && args[1] == Anchor && args[2] == "-sr"
+		return args[0] == "-a" && (args[1] == Anchor || extendedOwnedAnchor(args[1])) && (args[2] == "-sr" || args[2] == "-sn")
 	}
-	return len(args) == 4 && args[0] == "-a" && args[1] == Anchor && args[2] == "-s" && args[3] == "Tables"
+	return len(args) == 4 && args[0] == "-a" && (args[1] == Anchor || extendedOwnedAnchor(args[1])) && args[2] == "-s" && args[3] == "Tables"
 }
 
 func (a *Adapter) run(args []string, input []byte) ([]byte, error) {

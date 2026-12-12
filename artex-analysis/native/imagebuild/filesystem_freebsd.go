@@ -202,8 +202,8 @@ func makeFilesystem(directory, outputDirectory string) error {
 		return ErrSource
 	}
 	spec, err := filesystemSpec(directory, flags)
-	if err != nil {
-		return err
+	if err != nil || len(spec) == 0 || len(spec) > maxMtreeBytes {
+		return ErrSource
 	}
 	if outputDirectory == "" {
 		outputDirectory, err = os.MkdirTemp("/root", "artex-ufs-build-")
@@ -255,7 +255,7 @@ func makeFilesystem(directory, outputDirectory string) error {
 		return err
 	}
 	fmt.Fprintln(os.Stdout, "factory_new_ufs2_readback_verified")
-	return compressFilesystem(directory, outputDirectory, record.BuildID, tree, imageDigest, imageSize)
+	return compressFilesystem(directory, outputDirectory, record.BuildID, tree, imageDigest, imageSize, spec)
 }
 
 func verifyFilesystem(image, specPath, tree string) error {
@@ -301,8 +301,14 @@ func verifyFilesystem(image, specPath, tree string) error {
 	return nil
 }
 
-func compressFilesystem(directory, outputDirectory, buildID, tree, imageDigest string, imageSize int64) error {
+func compressFilesystem(directory, outputDirectory, buildID, tree, imageDigest string, imageSize int64, expectedSpec []byte) error {
 	image := filepath.Join(outputDirectory, "rootfs.ufs")
+	specPath := filepath.Join(outputDirectory, "filesystem.mtree")
+	specification, err := readProtected(specPath, maxMtreeBytes)
+	if err != nil || len(expectedSpec) == 0 || !bytes.Equal(specification, expectedSpec) {
+		return fmt.Errorf("%w: completed_mtree_changed", ErrSource)
+	}
+	specDigest := sha256.Sum256(specification)
 	compressed := image + ".gz"
 	output, err := os.OpenFile(compressed, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -346,7 +352,13 @@ func compressFilesystem(directory, outputDirectory, buildID, tree, imageDigest s
 	if err != nil || expanded != imageSize || hex.EncodeToString(verifier.Sum(nil)) != imageDigest {
 		return ErrSource
 	}
-	result := map[string]any{"schemaVersion": 1, "buildId": buildID, "directory": directory, "imagePath": image, "compressedPath": compressed, "treeSha256": tree, "imageSha256": imageDigest, "imageBytes": imageSize, "compressedSha256": zipped, "compressedBytes": zippedSize, "imageCreated": true, "readbackVerified": true, "labOnly": true, "productionApproved": false}
+	// Seal only the exact specification used by this completed build's RO
+	// verification. A pre-schema2 image cannot acquire this attestation later.
+	finalSpec, err := readProtected(specPath, maxMtreeBytes)
+	if err != nil || !bytes.Equal(finalSpec, expectedSpec) {
+		return fmt.Errorf("%w: completed_mtree_changed", ErrSource)
+	}
+	result := filesystemRecord{SchemaVersion: 2, BuildID: buildID, Directory: directory, ImagePath: image, CompressedPath: compressed, TreeSHA256: tree, ImageSHA256: imageDigest, ImageBytes: imageSize, CompressedSHA256: zipped, CompressedBytes: zippedSize, ImageCreated: true, ReadbackVerified: true, LabOnly: true, MtreePath: specPath, MtreeBytes: int64(len(specification)), MtreeSHA256: hex.EncodeToString(specDigest[:])}
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		return err

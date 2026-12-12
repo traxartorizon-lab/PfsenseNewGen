@@ -175,6 +175,15 @@ func checkAddressConflicts() error {
 }
 
 func (s *Network) Setup() error {
+	return s.setup(hostAddress + "/24")
+}
+
+// setup also serves the fixed, two-TAP extended LAB topology. No caller can
+// select an arbitrary address or a default route.
+func (s *Network) setup(address string) error {
+	if address != hostAddress+"/24" && address != "192.0.2.1/24" && address != "198.51.100.1/24" {
+		return errors.New("invalid_lab_address")
+	}
 	if s == nil || !s.initialized || s.started || s.closed {
 		return errors.New("invalid_lab_network_lifecycle")
 	}
@@ -236,7 +245,7 @@ func (s *Network) Setup() error {
 	if syscall.Fchown(s.fd, 0, 0) != nil || syscall.Fchmod(s.fd, 0600) != nil || syscall.Fstat(s.fd, &s.device) != nil || s.device.Dev != initial.Dev || s.device.Ino != initial.Ino || s.device.Rdev != initial.Rdev || !s.ownsDevice() {
 		return errors.New("tap_root_claim_failed")
 	}
-	if _, err := command(s.ctx, ifconfig, name, "inet", hostAddress+"/24", "up"); err != nil {
+	if _, err := command(s.ctx, ifconfig, name, "inet", address, "up"); err != nil {
 		return errors.New("host_address_setup_failed")
 	}
 	return nil

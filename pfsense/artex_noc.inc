@@ -127,12 +127,12 @@ function artex_noc_actor(): array {
         artex_noc_fail(403, 'forbidden');
     }
     $admin = isAdminUID($name) === true || userHasPrivilege($user, 'page-all') === true;
-    $canRead = $admin || userHasPrivilege($user, 'page-artex-noc-read') === true;
+    $writer = userHasPrivilege($user, 'page-artex-noc-write') === true;
+    $canRead = $admin || $writer || userHasPrivilege($user, 'page-artex-noc-read') === true;
     if (!$canRead) {
         artex_noc_fail(403, 'forbidden');
     }
-    /* Initial laboratory writes require full native administrative access. */
-    $canWrite = $admin && !userHasPrivilege($user, 'user-config-readonly');
+    $canWrite = ($admin || $writer) && !userHasPrivilege($user, 'user-config-readonly');
     return ['name' => $name, 'canRead' => $canRead, 'canWrite' => $canWrite];
 }
 

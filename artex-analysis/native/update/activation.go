@@ -23,6 +23,36 @@ type InstallationStorage interface {
 	Remove(name string) error
 }
 
+// Only native storage supplies the trusted machine identity in production.
+// A storage without that capability cannot activate a laboratory release.
+type machineIdentityStorage interface {
+	MachineUUID() (string, error)
+}
+
+func activationAuthorized(store InstallationStorage, m Manifest) bool {
+	if m.ProductionReady {
+		return m.LabMachineUUID == ""
+	}
+	if !validMachineUUID(m.LabMachineUUID) {
+		return false
+	}
+	identity, ok := store.(machineIdentityStorage)
+	if !ok {
+		return false
+	}
+	uuid, err := identity.MachineUUID()
+	return err == nil && validMachineUUID(uuid) && uuid == m.LabMachineUUID
+}
+
+func installationAuthorized(store InstallationStorage, state Installation) bool {
+	for _, image := range []*InstalledImage{state.Active, state.Previous, state.Pending} {
+		if image != nil && !activationAuthorized(store, image.Metadata) {
+			return false
+		}
+	}
+	return true
+}
+
 type InstalledImage struct {
 	Metadata Manifest          `json:"metadata"`
 	Contents map[string][]byte `json:"contents"`
@@ -46,7 +76,8 @@ func validImage(image *InstalledImage) bool {
 		return true
 	}
 	m := image.Metadata
-	if m.SchemaVersion != 1 || m.Product != "artex-pfsense" || !m.ProductionReady ||
+	if m.SchemaVersion != 1 || m.Product != "artex-pfsense" || !validScopeMetadata(m) ||
+		!m.ProductionReady && !validMachineUUID(m.LabMachineUUID) ||
 		!versionPattern.MatchString(m.Version) || !commitPattern.MatchString(m.SourceCommit) ||
 		m.Sequence == 0 || m.Sequence > 9007199254740991 || len(m.Files) != len(permitted) || len(image.Contents) != len(permitted) {
 		return false
@@ -159,14 +190,14 @@ func restore(store InstallationStorage, state Installation) error {
 // recovery keeps Pending present, so startup cannot consume a mixed file set.
 func RecoverInstallation(store InstallationStorage) error {
 	state, err := store.Load()
-	if err != nil || !validInstallation(state) {
+	if err != nil || !validInstallation(state) || !installationAuthorized(store, state) {
 		return ErrActivation
 	}
 	return restore(store, state)
 }
 
 func activate(store InstallationStorage, state Installation, desired *InstalledImage) error {
-	if state.Pending != nil || !validImage(desired) || desired == nil {
+	if state.Pending != nil || !validImage(desired) || desired == nil || !installationAuthorized(store, state) || !activationAuthorized(store, desired.Metadata) {
 		return ErrActivation
 	}
 	if err := checkFiles(store, state.Active, nil); err != nil {
@@ -203,7 +234,7 @@ func ApplyInstallation(store InstallationStorage, bundle *Bundle, action string)
 		return ErrActivation
 	}
 	m := bundle.release.Metadata()
-	if !m.ProductionReady || m.Sequence <= state.Floor {
+	if !installationAuthorized(store, state) || !activationAuthorized(store, m) || m.Sequence <= state.Floor {
 		return ErrActivation
 	}
 	return activate(store, state, &InstalledImage{Metadata: m, Contents: bundle.files})
@@ -213,8 +244,15 @@ func ApplyInstallation(store InstallationStorage, bundle *Bundle, action string)
 // and never accepts a network-supplied older package.
 func RollbackInstallation(store InstallationStorage) error {
 	state, err := store.Load()
-	if err != nil || !validInstallation(state) || state.Previous == nil {
+	if err != nil || !validInstallation(state) || !installationAuthorized(store, state) || state.Previous == nil {
 		return ErrActivation
 	}
 	return activate(store, state, state.Previous)
+}
+
+func readyInstallation(store InstallationStorage, state Installation) error {
+	if !validInstallation(state) || state.Active == nil || state.Pending != nil || !installationAuthorized(store, state) {
+		return ErrActivation
+	}
+	return checkFiles(store, state.Active, nil)
 }

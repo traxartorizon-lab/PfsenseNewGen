@@ -22,7 +22,7 @@ func ReleaseFiles() map[string]uint32 {
 // signing, key access, network access, extraction or activation. The signer must
 // authenticate these exact manifest bytes and verify the resulting pair.
 func AssembleRelease(metadata Manifest, files map[string][]byte) ([]byte, []byte, error) {
-	if len(metadata.Files) != 0 || len(files) != len(permitted) || metadata.CreatedAt.Nanosecond() != 0 {
+	if len(metadata.Files) != 0 || len(files) != len(permitted) || metadata.CreatedAt.Nanosecond() != 0 || !validScopeMetadata(metadata) {
 		return nil, nil, ErrRelease
 	}
 	metadata.Files = make([]File, 0, len(permitted))

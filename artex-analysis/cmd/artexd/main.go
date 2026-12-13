@@ -64,7 +64,7 @@ func main() {
 		err = update.RunNative(action, paths)
 		if err == nil {
 			if *verify {
-				fmt.Println("signed_release_integrity_verified; production_approval_required_for_install; no_files_changed")
+				fmt.Println("signed_release_integrity_verified; activation_not_requested; no_files_changed")
 			} else {
 				fmt.Println("integration_files_verified; runtime_not_started; native_firmware_unchanged")
 			}

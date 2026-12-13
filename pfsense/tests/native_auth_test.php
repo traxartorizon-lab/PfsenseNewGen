@@ -7,7 +7,8 @@ if (PHP_SAPI !== 'cli' || posix_geteuid() !== 0) { exit(77); }
 require_once('/etc/inc/config.inc');
 require_once('/etc/inc/auth.inc');
 require_once('/etc/inc/priv.inc');
-if (config_get_path('interfaces/lan/ipaddr') !== '192.168.1.1' || config_get_path('system/webgui/protocol') !== 'https') {
+$labAddress = config_get_path('interfaces/lan/ipaddr');
+if (!in_array($labAddress, ['192.168.1.1', '192.0.2.130'], true) || config_get_path('system/webgui/protocol') !== 'https') {
     throw new RuntimeException('fixed_https_lab_required');
 }
 $checks = 0;
@@ -42,8 +43,9 @@ function client(): CurlHandle {
     return $c;
 }
 function request(CurlHandle $c, string $path, ?array $form = null): array {
-    curl_setopt_array($c, [CURLOPT_URL => 'https://192.168.1.1' . $path, CURLOPT_POST => $form !== null,
-        CURLOPT_HTTPHEADER => str_starts_with($path, '/artex_noc_api.php') ? ['X-Requested-With: XMLHttpRequest'] : [], CURLOPT_REFERER => 'https://192.168.1.1/artex_noc.php']);
+    global $labAddress;
+    curl_setopt_array($c, [CURLOPT_URL => 'https://' . $labAddress . $path, CURLOPT_POST => $form !== null,
+        CURLOPT_HTTPHEADER => str_starts_with($path, '/artex_noc_api.php') ? ['X-Requested-With: XMLHttpRequest'] : [], CURLOPT_REFERER => 'https://' . $labAddress . '/artex_noc.php']);
     if ($form !== null) { curl_setopt($c, CURLOPT_POSTFIELDS, http_build_query($form)); }
     $body = curl_exec($c);
     if ($body === false || strlen($body) > 1048576) { throw new RuntimeException('native_https_transport'); }
@@ -78,7 +80,9 @@ function login(string $username, string $password): CurlHandle {
     return $c;
 }
 $prefix = 'artexlab-' . bin2hex(random_bytes(4));
-$roles = ['reader' => ['page-system-login-logout', 'page-artex-noc-read'], 'denied' => ['page-system-login-logout'], 'writer' => ['page-all']];
+$roles = ['reader' => ['page-system-login-logout', 'page-artex-noc-read'], 'denied' => ['page-system-login-logout'],
+    'writer' => ['page-artex-noc-write'], 'readonlywriter' => ['page-artex-noc-write', 'user-config-readonly'],
+    'readonlyadmin' => ['page-all', 'user-config-readonly']];
 $created = [];
 $credentials = [];
 $handles = [];
@@ -90,7 +94,10 @@ try {
         $name = $prefix . '-' . $role;
         foreach ($users as $user) { verify(($user['name'] ?? '') !== $name, 'temporary_user_collision'); }
         $password = bin2hex(random_bytes(24));
-        $entry = ['name' => $name, 'uid' => (string) (41000 + count($created)), 'scope' => 'user', 'descr' => 'Temporary ARTEX native auth verification', 'bcrypt-hash' => password_hash($password, PASSWORD_BCRYPT), 'priv' => $privileges];
+        $uid = 41000 + count($created); $used = array_map('strval', array_column($users, 'uid'));
+        while (in_array((string)$uid, $used, true) || posix_getpwuid($uid) !== false) { $uid++; }
+        $entry = ['name' => $name, 'uid' => (string)$uid, 'scope' => 'user', 'descr' => 'Temporary ARTEX native auth verification', 'bcrypt-hash' => password_hash($password, PASSWORD_BCRYPT), 'priv' => $privileges];
+        if ($role === 'writer') { verify(!userHasPrivilege($entry, 'page-all') && !userHasPrivilege($entry, 'user-shell-access'), 'dedicated_writer_has_no_shell_privilege'); }
         $users[] = $entry; $created[$name] = $entry['bcrypt-hash']; $credentials[$role] = [$name, $password];
     }
     config_set_path('system/user', $users);
@@ -113,16 +120,22 @@ try {
     verify($readerSnapshot[0] === 200 && ($readerState['ok']??false) === true, 'reader_native_snapshot_'.$readerSnapshot[0].'_'.$safeCode);
     $writerPage = request($handles['writer'], '/artex_noc.php');
     verify($writerPage[0] === 200, 'writer_page_' . $writerPage[0]);
+    verify(str_contains($writerPage[1], 'name="artex-can-write" content="true"'), 'dedicated_writer_controls_enabled');
     $token = csrf($writerPage[1], true);
     $snapshot = decoded(request($handles['writer'], '/artex_noc_api.php'))['snapshot'];
     $block = $snapshot['blocks'][0];
     $command = ['action' => 'release_temporary', 'blockId' => $block['id'], 'expectedRevision' => $block['revision'], 'minutes' => 15, 'reason' => 'Native authorized integration test', 'requestId' => $prefix . '-release'];
     $payload = json_encode($command, JSON_THROW_ON_ERROR);
+    foreach (['readonlywriter', 'readonlyadmin'] as $role) {
+        $page = request($handles[$role], '/artex_noc.php');
+        verify($page[0] === 200 && str_contains($page[1], 'name="artex-can-write" content="false"'), $role . '_controls_disabled');
+        verify(request($handles[$role], '/artex_noc_api.php', ['__csrf_magic' => csrf($page[1], true), 'payload' => $payload])[0] === 403, $role . '_mutation_denied');
+    }
     verify(request($handles['reader'], '/artex_noc_api.php', ['__csrf_magic' => $readerToken, 'payload' => $payload])[0] === 403, 'reader_native_mutation_denied');
     verify(in_array(request($handles['writer'], '/artex_noc_api.php', ['payload' => $payload])[0], [400, 403], true), 'missing_csrf_denied');
     verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => 'invalid-token', 'payload' => $payload])[0] === 403, 'invalid_csrf_denied');
     $valid = request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload]);
-    verify($valid[0] === 200 && decoded($valid)['ok'] === true, 'native_admin_release');
+    verify($valid[0] === 200 && decoded($valid)['ok'] === true, 'native_dedicated_writer_release');
     verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload])[0] === 409, 'native_replay_denied');
     verify(request($handles['writer'], '/artex_noc_api.php?action=release_temporary')[0] === 400, 'get_mutation_denied');
     verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => '{"action":"snapshot","action":"snapshot"}'])[0] === 400, 'duplicate_command_denied');

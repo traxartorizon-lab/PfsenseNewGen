@@ -6,3 +6,8 @@ $priv_list['page-artex-noc-read'] = [
     'descr' => gettext('Read ARTEX NOC laboratory status. Does not authorize changes.'),
     'match' => ['artex_noc.php', 'artex_noc_api.php'],
 ];
+$priv_list['page-artex-noc-write'] = [
+    'name' => gettext('WebCfg - ARTEX NOC: Write'),
+    'descr' => gettext('Read ARTEX NOC and authorize reviewed unblock actions. Does not grant shell access.'),
+    'match' => ['artex_noc.php', 'artex_noc_api.php'],
+];

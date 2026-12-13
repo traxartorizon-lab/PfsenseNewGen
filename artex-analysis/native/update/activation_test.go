@@ -19,6 +19,7 @@ type transactionDisk struct {
 	journal                 []byte
 	files                   map[string]diskFile
 	writes, crashAt, failAt int
+	removes                 int
 	saves, failSave         int
 }
 
@@ -57,7 +58,11 @@ func (d *transactionDisk) Write(name string, data []byte, mode uint32) error {
 	}
 	return nil
 }
-func (d *transactionDisk) Remove(name string) error { delete(d.files, name); return nil }
+func (d *transactionDisk) Remove(name string) error {
+	d.removes++
+	delete(d.files, name)
+	return nil
+}
 func testBundle(sequence uint64) *Bundle {
 	m := Manifest{SchemaVersion: 1, Product: "artex-pfsense", Version: "0.1.0", Sequence: sequence, SourceCommit: strings.Repeat("a", 64), ProductionReady: true}
 	contents := map[string][]byte{}
@@ -69,7 +74,7 @@ func testBundle(sequence uint64) *Bundle {
 	}
 	return &Bundle{release: &Verified{metadata: m, valid: true}, files: contents}
 }
-func crashApply(d *transactionDisk, b *Bundle, action string) {
+func crashApply(d InstallationStorage, b *Bundle, action string) {
 	defer func() {
 		if recover() != "simulated_power_loss" {
 			panic("expected_simulated_power_loss")

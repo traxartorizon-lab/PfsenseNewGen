@@ -80,6 +80,7 @@ func run() error {
 		sequence := flags.Uint64("sequence", 0, "strictly increasing release sequence")
 		commit := flags.String("source-commit", "", "exact published source commit")
 		approved := flags.Bool("approve-production", false, "maintainer attestation after complete native validation")
+		labMachineUUID := flags.String("lab-machine-uuid", "", "signed laboratory scope for one canonical machine UUID; excludes production approval")
 		created := flags.String("created-at", "", "RFC3339 build time; defaults to now")
 		if flags.Parse(os.Args[2:]) != nil || flags.NArg() != 0 {
 			return errors.New("invalid_arguments")
@@ -92,7 +93,7 @@ func run() error {
 				return err
 			}
 		}
-		return signRelease(*source, *output, *private, defaultMetadata(*version, *sequence, *commit, *approved, when))
+		return signRelease(*source, *output, *private, defaultMetadata(*version, *sequence, *commit, *approved, *labMachineUUID, when))
 	case "keygen":
 		flags := flag.NewFlagSet("keygen", flag.ContinueOnError)
 		dir := flags.String("directory", "", "existing empty private directory")

@@ -99,9 +99,13 @@ func signRelease(source, output, keyPath string, metadata update.Manifest) error
 			return err
 		}
 	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "signed_locally", "version": metadata.Version, "sequence": metadata.Sequence, "sourceCommit": metadata.SourceCommit, "productionReady": metadata.ProductionReady, "artifacts": 4, "privateKeyPrinted": false})
+	result := map[string]any{"status": "signed_locally", "version": metadata.Version, "sequence": metadata.Sequence, "sourceCommit": metadata.SourceCommit, "productionReady": metadata.ProductionReady, "artifacts": 4, "privateKeyPrinted": false}
+	if metadata.LabMachineUUID != "" {
+		result["labMachineUuid"] = metadata.LabMachineUUID
+	}
+	return json.NewEncoder(os.Stdout).Encode(result)
 }
 
-func defaultMetadata(version string, sequence uint64, commit string, approved bool, created time.Time) update.Manifest {
-	return update.Manifest{SchemaVersion: 1, Product: "artex-pfsense", Version: version, Sequence: sequence, SourceCommit: commit, ProductionReady: approved, CreatedAt: created.UTC().Truncate(time.Second), ExpiresAt: created.UTC().Truncate(time.Second).Add(30 * 24 * time.Hour), Targets: []update.Target{{Edition: "CE", Version: "2.9.2", Arch: "amd64", KernelABI: 1600018, PHPMajorMinor: "8.5"}}}
+func defaultMetadata(version string, sequence uint64, commit string, approved bool, labMachineUUID string, created time.Time) update.Manifest {
+	return update.Manifest{SchemaVersion: 1, Product: "artex-pfsense", Version: version, Sequence: sequence, SourceCommit: commit, ProductionReady: approved, LabMachineUUID: labMachineUUID, CreatedAt: created.UTC().Truncate(time.Second), ExpiresAt: created.UTC().Truncate(time.Second).Add(30 * 24 * time.Hour), Targets: []update.Target{{Edition: "CE", Version: "2.9.2", Arch: "amd64", KernelABI: 1600018, PHPMajorMinor: "8.5"}}}
 }

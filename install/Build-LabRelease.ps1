@@ -4,7 +4,8 @@
 param(
  [Parameter(Mandatory=$true)][ValidatePattern('^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$')][string]$Version,
  [Parameter(Mandatory=$true)][ValidateRange(1,9007199254740991)][long]$Sequence,
- [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$SourceCommit
+ [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$SourceCommit,
+ [ValidatePattern('(?-i)^(?!00000000-0000-0000-0000-000000000000$)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$LabMachineUuid=''
 )
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -56,12 +57,15 @@ try {
  }
  foreach($name in @('LICENSE','NOTICE.md')){Copy-Item -LiteralPath (Join-Path $source ('artex-analysis\'+$name)) -Destination (Join-Path $input $name)}
  $created=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
- $signed=& (Join-Path $work 'artex-release.exe') sign --source-directory $input --output-directory $output --private-key $key --version $Version --sequence $Sequence --source-commit $SourceCommit --created-at $created
+ $signArgs=@('sign','--source-directory',$input,'--output-directory',$output,'--private-key',$key,'--version',$Version,'--sequence',"$Sequence",'--source-commit',$SourceCommit,'--created-at',$created)
+ if($LabMachineUuid){$signArgs+=@('--lab-machine-uuid',$LabMachineUuid)}
+ $signed=& (Join-Path $work 'artex-release.exe') @signArgs
  if($LASTEXITCODE -ne 0){throw 'Offline signing failed'}
  $metadata=$signed|ConvertFrom-Json
- if($metadata.status -ne 'signed_locally' -or $metadata.productionReady -ne $false -or $metadata.sourceCommit -ne $SourceCommit){throw 'Unexpected signing result'}
+ if($metadata.status -ne 'signed_locally' -or $metadata.productionReady -ne $false -or $metadata.sourceCommit -ne $SourceCommit -or [string]$metadata.labMachineUuid -cne $LabMachineUuid){throw 'Unexpected signing result'}
  $files=@(Get-ChildItem -LiteralPath $output -File|Sort-Object Name|ForEach-Object{@{name=$_.Name;bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()}})
  $result=[ordered]@{schemaVersion=1;status='signed_lab_only';version=$Version;sequence=$Sequence;sourceCommit=$SourceCommit;relativeDirectory=[IO.Path]::GetRelativePath($root,$output);productionReady=$false;publiclyUploaded=$false;privateKeyCopied=$false;files=$files}
+ if($LabMachineUuid){$result.labMachineUuid=$LabMachineUuid}
  [IO.File]::WriteAllText((Join-Path $work 'result.json'),($result|ConvertTo-Json -Depth 7),[Text.UTF8Encoding]::new($false))
  $result|ConvertTo-Json -Depth 7 -Compress
 }finally{foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$before[$name],'Process')}}

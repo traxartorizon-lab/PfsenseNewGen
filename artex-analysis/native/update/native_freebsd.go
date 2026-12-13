@@ -156,6 +156,14 @@ func atomicFile(path string, data []byte, mode uint32) error {
 
 type nativeStorage struct{}
 
+func (nativeStorage) MachineUUID() (string, error) {
+	uuid, err := nativeOutput("/sbin/sysctl", "-n", "kern.hostuuid")
+	if err != nil || !validMachineUUID(uuid) {
+		return "", ErrActivation
+	}
+	return uuid, nil
+}
+
 func (nativeStorage) Load() (Installation, error) {
 	data, mode, err := readProtected(installationJournal, maxJournalBytes)
 	if os.IsNotExist(err) {
@@ -165,13 +173,13 @@ func (nativeStorage) Load() (Installation, error) {
 		return Installation{}, ErrActivation
 	}
 	var state Installation
-	if safejson.Decode(data, &state, maxJournalBytes, false) != nil || !validInstallation(state) {
+	if safejson.Decode(data, &state, maxJournalBytes, false) != nil || !validInstallation(state) || !installationAuthorized(nativeStorage{}, state) {
 		return Installation{}, ErrActivation
 	}
 	return state, nil
 }
 func (nativeStorage) Save(state Installation) error {
-	if !validInstallation(state) {
+	if !validInstallation(state) || !installationAuthorized(nativeStorage{}, state) {
 		return ErrActivation
 	}
 	data, err := json.Marshal(state)
@@ -309,7 +317,7 @@ func platformReady() error {
 	if err != nil || !imageSupports(state.Active, target) {
 		return ErrActivation
 	}
-	return checkFiles(nativeStorage{}, state.Active, nil)
+	return readyInstallation(nativeStorage{}, state)
 }
 
 func platformInstall(action string, paths InputPaths) error {
@@ -327,6 +335,35 @@ func platformInstall(action string, paths InputPaths) error {
 	if action != "install" && action != "update" && action != "recover" && action != "rollback" {
 		return ErrActivation
 	}
+	if (action == "recover" || action == "rollback") && paths != (InputPaths{}) {
+		return ErrActivation
+	}
+	// Authenticate both the journal scope and the incoming scope before even
+	// creating lock files or directories on a different machine. Recheck the
+	// journal under the locks below to close the concurrent-installer window.
+	storage := nativeStorage{}
+	state, err := storage.Load()
+	if err != nil {
+		return err
+	}
+	var target Target
+	var bundle *Bundle
+	if action != "recover" {
+		target, err = nativeTarget()
+		if err != nil {
+			return err
+		}
+		if action == "rollback" {
+			if !imageSupports(state.Previous, target) {
+				return ErrActivation
+			}
+		} else {
+			bundle, err = verifyNativeInputs(paths, target, state.Floor, true)
+			if err != nil {
+				return err
+			}
+		}
+	}
 	installer, err := lockNative(installationDirectory + "/.update.lock")
 	if err != nil {
 		return err
@@ -342,30 +379,18 @@ func platformInstall(action string, paths InputPaths) error {
 		return err
 	}
 	defer runtime.Close()
-	storage := nativeStorage{}
 	if action == "recover" {
-		if paths != (InputPaths{}) {
-			return ErrActivation
-		}
 		return RecoverInstallation(storage)
 	}
-	target, err := nativeTarget()
-	if err != nil {
-		return err
-	}
-	state, err := storage.Load()
+	state, err = storage.Load()
 	if err != nil {
 		return err
 	}
 	if action == "rollback" {
-		if paths != (InputPaths{}) || !imageSupports(state.Previous, target) {
+		if !imageSupports(state.Previous, target) {
 			return ErrActivation
 		}
 		return RollbackInstallation(storage)
-	}
-	bundle, err := verifyNativeInputs(paths, target, state.Floor, true)
-	if err != nil {
-		return err
 	}
 	return ApplyInstallation(storage, bundle, action)
 }
@@ -384,7 +409,7 @@ func verifyNativeInputs(paths InputPaths, target Target, floor uint64, requireAp
 		return nil, err
 	}
 	release, err := Verify(manifest, signature, key, target, floor, time.Now().UTC())
-	if err != nil || requireApproval && !release.Metadata().ProductionReady {
+	if err != nil || requireApproval && !activationAuthorized(nativeStorage{}, release.Metadata()) {
 		return nil, ErrRelease
 	}
 	payload, _, err := readProtected(paths.Payload, MaxPayloadBytes+65536)

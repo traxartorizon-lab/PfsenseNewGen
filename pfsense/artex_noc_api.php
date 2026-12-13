@@ -77,7 +77,7 @@ try {
     if ($method === 'POST' && (!is_string($_POST['__csrf_magic'] ?? null) || !csrf_check(false))) {
         artex_noc_fail(403, 'csrf_failed');
     }
-    /* POST is reserved for administrative actions; GET can only snapshot. */
+    /* POST requires NOC write authorization; GET can only snapshot. */
     if ($method === 'POST' && !$actor['canWrite']) {
         artex_noc_fail(403, 'forbidden');
     }

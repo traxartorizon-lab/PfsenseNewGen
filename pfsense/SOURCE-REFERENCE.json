@@ -8,6 +8,7 @@
   "commit": "9363ac5b8651a1c7a333180425ce7719070f95f9",
   "commitDate": "2026-03-31T18:27:18Z",
   "installedCE292EquivalenceVerified": false,
+  "additionalReviewOn": "2026-12-13",
   "files": [
     { "path": "src/usr/local/www/guiconfig.inc", "gitBlob": "91d22b3c740d13d4f8cf1a6cc103984cdf8cb34a" },
     { "path": "src/etc/inc/authgui.inc", "gitBlob": "4b2f98209fd435a20fbe3628d357270acb9858bd" },
@@ -16,13 +17,19 @@
     { "path": "src/etc/inc/priv.defs.inc", "gitBlob": "5d2d7dc003b89fb02a11658886b949e854e4f9e5" },
     { "path": "src/usr/local/www/csrf/csrf-magic.php", "gitBlob": "5fd41bfce7a7cee93e7481a3a9cca817c1eb40b2" },
     { "path": "src/etc/rc.php_ini_setup", "gitBlob": "ae28080b7d6186b9d7733b4e15d776b710e47848" },
-    { "path": "src/usr/local/www/index.php", "gitBlob": "e026ff55c9ac9135d46b17ce618f9efc61aad1d1" }
+    { "path": "src/usr/local/www/index.php", "gitBlob": "e026ff55c9ac9135d46b17ce618f9efc61aad1d1" },
+    { "path": "src/etc/inc/config.inc", "gitBlob": "f8a8666561dc103d0ab155cf0bf70da4db4bb4c7" },
+    { "path": "src/etc/inc/config.lib.inc", "gitBlob": "939dfef5350e9a396d8236a283efe84563529b74" },
+    { "path": "src/etc/inc/util.inc", "gitBlob": "5d2a3378cabe89e582cf945b1c4688984a014709" },
+    { "path": "src/usr/local/www/system_usermanager.php", "gitBlob": "5abf5ae66a2662582dd11b5f2d3b4ec7e297fb28" }
   ],
   "findings": {
     "getUserEntryShape": "array containing item; remote entry may contain name only",
     "nativeActor": "Username in authenticated server session; Logged_In is string True",
     "nativeReadPrivilegeAdded": "page-artex-noc-read, explicitly assigned only",
-    "nativeWritePrivilege": "isAdminUID or page-all, subject to native user-config-readonly",
+    "nativeWritePrivilege": "isAdminUID, page-all, or explicitly assigned page-artex-noc-write; subject to native user-config-readonly result",
+    "pageAllShellImplication": "local_user_set grants /bin/tcsh for page-all as well as user-shell-access; the lab operator receives dedicated NOC privileges instead",
+    "nativeConfigWriteLock": "write_config calls config_write_file, which acquires the config lock internally; do not hold a second outer config flock during this call",
     "observedDashboardPrivilege": "page-system-login-logout; not extended by this package",
     "absentDashboardPrivileges": ["page-dashboard-all", "page-status-dashboard"],
     "packagePrivilegeDirectory": "/usr/local/pkg/priv/*.inc",

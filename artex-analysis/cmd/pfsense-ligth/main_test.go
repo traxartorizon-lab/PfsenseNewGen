@@ -56,22 +56,14 @@ func TestNativeOfflineFlow(t *testing.T) {
 		}
 	}
 }
-func TestRemoteBackendNeedsExactOptInAndCredentials(t *testing.T) {
+func TestRemovedRemoteBackendIsRejected(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "")
 	t.Setenv("ARTEX_LLM_MODEL", "")
-	for _, name := range []string{"fixture|openai", "none|fixture", "", "OPENAI"} {
+	for _, name := range []string{"fixture|openai", "none|fixture", "", "OPENAI", "openai"} {
 		var out bytes.Buffer
 		if run(append(paths(), "-analysis", name), strings.NewReader(""), &out) == nil {
 			t.Fatal("invalid backend accepted")
 		}
-	}
-	var out bytes.Buffer
-	if err := run(append(paths(), "-analysis", "openai"), strings.NewReader(""), &out); err != nil {
-		t.Fatal(err)
-	}
-	data := rows(t, &out)
-	if blocks(t, data[len(data)-1]) != 3 || !bytes.Contains(out.Bytes(), []byte(`"type":"analysis_unavailable"`)) {
-		t.Fatal("provider failure lost local policy")
 	}
 }
 func TestRawChannelIdentityAndMalformedEnvelope(t *testing.T) {

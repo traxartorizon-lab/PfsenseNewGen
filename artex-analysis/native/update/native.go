@@ -3,6 +3,8 @@ package update
 
 type InputPaths struct{ Manifest, Signature, Payload string }
 
+const maxInstallationJSONBytes = 4*MaxPayloadBytes + 512*1024
+
 // RunNative never downloads anything. It accepts only bounded local inputs,
 // verifies pinned release trust and the actual base, and holds the same lock as
 // the runtime while replacing this integration's fixed set of files.

@@ -53,6 +53,7 @@ type mutableState struct {
 	lastNow                 int64
 	hasNow                  bool
 	lastRevision, nextOrder uint64
+	bindingFloor            uint64
 }
 type Engine struct {
 	mu                sync.Mutex
@@ -191,11 +192,107 @@ func (e *Engine) BindAsset(binding Binding) error {
 	return e.bindAsset(binding)
 }
 
+// BindAssets is an all-or-nothing update from the trusted DHCP adapter.
+func (e *Engine) BindAssets(bindings []Binding) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(bindings) > e.config.MaxAssetBindings*2 {
+		return errors.New("binding_capacity_reached")
+	}
+	previous := e.state
+	e.state = e.state.clone()
+	for _, b := range bindings {
+		if err := e.bindAsset(b); err != nil {
+			e.state = previous
+			return err
+		}
+	}
+	return nil
+}
+
+// ReplaceAssetBindings accepts a complete authoritative snapshot. Removed
+// addresses are reclaimed; a monotonic floor rejects replay of removed leases
+// without retaining an unbounded history of every DHCP address.
+func (e *Engine) ReplaceAssetBindings(bindings []Binding) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(bindings) > e.config.MaxAssetBindings {
+		return errors.New("binding_capacity_reached")
+	}
+	old := e.state
+	e.state = e.state.clone()
+	e.state.bindings = map[netip.Addr]boundState{}
+	e.state.bindingFloor = 0 // Retained entries were already authorized; new
+	// addresses are checked against the original floor below under this lock.
+	for _, b := range bindings {
+		ip, err := parseIP(b.IP)
+		if err != nil {
+			e.state = old
+			return err
+		}
+		until, err := parseTimestamp(b.ValidUntil)
+		if err != nil {
+			e.state = old
+			return err
+		}
+		b.IP = canonicalIP(ip)
+		b.ValidUntil = iso(until)
+		if b.ValidFrom != "" {
+			from, err := parseTimestamp(b.ValidFrom)
+			if err != nil {
+				e.state = old
+				return err
+			}
+			b.ValidFrom = iso(from)
+		}
+		if _, dup := e.state.bindings[ip]; dup {
+			e.state = old
+			return errors.New("duplicate_binding")
+		}
+		if prev, ok := old.bindings[ip]; ok {
+			if b.Generation < prev.binding.Generation || (b.Generation == prev.binding.Generation && b != prev.binding) {
+				e.state = old
+				return errors.New("stale_binding_generation")
+			}
+		} else if b.Generation <= old.bindingFloor {
+			e.state = old
+			return errors.New("stale_binding_generation")
+		}
+		if err := e.bindAsset(b); err != nil {
+			e.state = old
+			return err
+		}
+	}
+	e.state.bindingFloor = old.bindingFloor
+	for ip, prev := range old.bindings {
+		if _, ok := e.state.bindings[ip]; !ok {
+			e.state.bindingFloor = max(e.state.bindingFloor, prev.binding.Generation)
+		}
+	}
+	for key, item := range e.state.entries {
+		if item.block.Action == "quarantine_host" {
+			ip, _ := parseIP(item.block.IP)
+			b, ok := e.state.bindings[ip]
+			if !ok || b.binding.AssetID != item.assetID || b.binding.BindingID != item.bindingID {
+				delete(e.state.entries, key)
+			}
+		}
+	}
+	return nil
+}
+
 func (e *Engine) bindAsset(binding Binding) error {
 	a, err := parseIP(binding.IP)
 	expires, timeErr := parseTimestamp(binding.ValidUntil)
 	if err != nil || timeErr != nil || !e.isLAN(a) || !identifier.MatchString(binding.AssetID) || !identifier.MatchString(binding.BindingID) || binding.Generation == 0 || binding.Generation > MaxSafeInteger {
 		return errors.New("invalid_binding")
+	}
+	if binding.ValidFrom != "" {
+		from, err := parseTimestamp(binding.ValidFrom)
+		if err != nil || from >= expires {
+			return errors.New("invalid_binding")
+		}
+		binding.ValidFrom = iso(from)
 	}
 	binding.IP, binding.ValidUntil = canonicalIP(a), iso(expires)
 	if prev, ok := e.state.bindings[a]; ok {
@@ -208,6 +305,8 @@ func (e *Engine) bindAsset(binding Binding) error {
 			}
 			return nil
 		}
+	} else if binding.Generation <= e.state.bindingFloor {
+		return errors.New("stale_binding_generation")
 	} else if len(e.state.bindings) >= e.config.MaxAssetBindings {
 		return errors.New("binding_capacity_reached")
 	}
@@ -305,13 +404,26 @@ func (e *Engine) validate(event Event, channel Channel, now int64, options Optio
 		if event.Attribution != "bidirectional_session" {
 			return v, errors.New("unconfirmed_origin")
 		}
-	case "lan_compromise":
-		if !contains(e.config.InternalInterfaces, event.Interface) || !e.isLAN(v.subject) || event.Attribution != "endpoint_binding" {
+	case "lan_compromise", "lan_network_suspicion":
+		attribution := "endpoint_binding"
+		if event.Detector == "lan_network_suspicion" {
+			attribution = "correlated_network_binding"
+		}
+		if !contains(e.config.InternalInterfaces, event.Interface) || !e.isLAN(v.subject) || event.Attribution != attribution {
 			return v, errors.New("invalid_lan_subject")
+		}
+		if event.Detector == "lan_network_suspicion" && (!v.peer.IsValid() || e.isLAN(v.peer) || !externalCandidate(v.peer)) {
+			return v, errors.New("invalid_network_peer")
 		}
 		b, ok := e.state.bindings[v.subject]
 		if !ok || b.binding.AssetID != event.AssetID || b.binding.BindingID != event.BindingID || b.expires <= now {
 			return v, errors.New("unknown_or_changed_asset_binding")
+		}
+		if b.binding.ValidFrom != "" {
+			from, _ := parseTimestamp(b.binding.ValidFrom)
+			if v.observed < from {
+				return v, errors.New("evidence_predates_binding")
+			}
 		}
 	}
 	v.actions = append([]string(nil), actions...)
@@ -416,7 +528,7 @@ func (e *Engine) ingest(event Event, channel Channel, now int64, options Options
 	}
 	rememberUntil := max(now, v.observed) + int64(e.config.MaxEventAgeSeconds+e.config.FutureSkewSeconds)*1000 + 1
 	ttlUntil := now + int64(e.config.TTLSeconds[event.Risk])*1000
-	if event.Detector == "external_probe" {
+	if event.Detector == "external_probe" || event.Detector == "lan_network_suspicion" {
 		ttlUntil = min(ttlUntil, now+60000)
 	}
 	if !validTimestamp(rememberUntil) || !validTimestamp(ttlUntil) {

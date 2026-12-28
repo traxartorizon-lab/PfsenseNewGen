@@ -6,8 +6,9 @@
   "description": "Dependency-free, simulation-only block-first policy prototype for a future native pfSense package",
   "scripts": {
     "test": "node tools/run-tests.mjs",
-    "demo": "node cli.mjs config/lab.json fixtures/suspicions.jsonl",
-    "analysis:demo": "node analysis-demo.mjs"
+    "demo": "node cli.mjs config/lab.json fixtures/suspicions.jsonl"
   },
-  "engines": { "node": "^24.24.0 || ^26.15.0" }
+  "engines": {
+    "node": "^24.24.0 || ^26.15.0"
+  }
 }

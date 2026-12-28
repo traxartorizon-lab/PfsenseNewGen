@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "pfsense high",
   "purpose": "higher_capacity_hardware_target",
-  "status": "descriptive_profile_only",
+  "status": "shared_runtime_profile_implemented_validation_pending",
   "production": false,
   "sharedCore": {
     "source": "../..",
@@ -29,12 +29,12 @@
     "fitsIn8GiBGuaranteed": false
   },
   "existingInference": {
-    "defaultBackend": "none",
+    "defaultBackend": "artex_upstream_openai_after_GUI_configuration",
     "localRulesRemainActive": true,
     "openAIBackendAvailable": true,
     "openAIRequiresExplicitOptIn": true
   },
-  "liveBlockingImplemented": false,
+  "liveBlockingImplemented": true,
   "baseInstaller": {
     "product": "Netgate Installer",
     "version": "1.2",
@@ -45,5 +45,17 @@
     "requiresInternet": true,
     "offlinePfSenseISO": false,
     "fixesInstalledPfSenseVersion": false
+  },
+  "runtime": {
+    "maxAssetBindings": 2048,
+    "modelAndBudgets": "private GUI configuration; no secret in profile",
+    "nativeValidation": "pending",
+    "maxRememberedEvents": 8192,
+    "maxNewBlocksPerMinute": 60,
+    "maxActiveBlocks": 128,
+    "core": "same artexd binary and policy",
+    "selection": "installedpackages/artex/config/0/profile=high via authenticated services_artex.php",
+    "requestsPerMinute": 6,
+    "analysisConcurrency": 1
   }
 }

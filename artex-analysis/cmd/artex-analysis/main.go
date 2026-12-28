@@ -28,8 +28,7 @@ func main() {
 	flags := flag.NewFlagSet("artex-analysis", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	fixture := flags.String("fixture-response", "", "Explicit offline response fixture")
-	openai := flags.Bool("openai", false, "Explicitly allow a request to the fixed OpenAI endpoint")
-	if flags.Parse(os.Args[1:]) != nil || flags.NArg() != 0 || ((*fixture != "") == *openai) {
+	if flags.Parse(os.Args[1:]) != nil || flags.NArg() != 0 || *fixture == "" {
 		fail("provider_unavailable")
 	}
 	input, err := io.ReadAll(io.LimitReader(os.Stdin, analysis.MaxPacketBytes+1))
@@ -53,10 +52,7 @@ func main() {
 		}
 		provider = fixtureProvider{content: string(data)}
 	} else {
-		provider, err = analysis.NewOpenAIProvider(os.Getenv("ARTEX_LLM_MODEL"), os.Getenv("OPENAI_API_KEY"))
-		if err != nil {
-			fail("provider_unavailable")
-		}
+		fail("provider_unavailable")
 	}
 	decision, err := analysis.NewAnalyzer(provider).Analyze(context.Background(), packet)
 	if err != nil {

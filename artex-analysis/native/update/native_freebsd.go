@@ -24,12 +24,15 @@ import (
 const installationDirectory = "/usr/local/share/artex-update"
 const installationJournal = installationDirectory + "/installation.json"
 const runtimeDirectory = "/usr/local/share/pfsense-ligth-lab"
-const maxJournalBytes = 4*MaxPayloadBytes + 512*1024
+const maxJournalBytes = maxInstallationJSONBytes
 
 var destinations = map[string]string{
 	"artexd":                     "/usr/local/sbin/artexd",
 	"pfsense/artex_pf.php":       "/usr/local/pkg/artex_pf.php",
 	"pfsense/artex_config.php":   "/usr/local/pkg/artex_config.php",
+	"pfsense/artex_ai.inc":       "/usr/local/pkg/artex_ai.inc",
+	"pfsense/artex_nginx.inc":    "/usr/local/pkg/artex_nginx.inc",
+	"pfsense/services_artex.php": "/usr/local/www/services_artex.php",
 	"pfsense/artex.sh":           "/usr/local/etc/rc.d/artex.sh",
 	"pfsense/artex_noc.inc":      "/usr/local/pkg/artex_noc.inc",
 	"pfsense/artex_noc.priv.inc": "/usr/local/pkg/priv/artex_noc.priv.inc",
@@ -173,7 +176,7 @@ func (nativeStorage) Load() (Installation, error) {
 		return Installation{}, ErrActivation
 	}
 	var state Installation
-	if safejson.Decode(data, &state, maxJournalBytes, false) != nil || !validInstallation(state) || !installationAuthorized(nativeStorage{}, state) {
+	if safejson.DecodePrivateState(data, &state, maxJournalBytes) != nil || !validInstallation(state) || !installationAuthorized(nativeStorage{}, state) {
 		return Installation{}, ErrActivation
 	}
 	return state, nil
@@ -354,7 +357,7 @@ func platformInstall(action string, paths InputPaths) error {
 			return err
 		}
 		if action == "rollback" {
-			if !imageSupports(state.Previous, target) {
+			if !imageSupports(state.Previous, target) || !operationalRollbackTarget(state.Previous) {
 				return ErrActivation
 			}
 		} else {
@@ -387,7 +390,7 @@ func platformInstall(action string, paths InputPaths) error {
 		return err
 	}
 	if action == "rollback" {
-		if !imageSupports(state.Previous, target) {
+		if !imageSupports(state.Previous, target) || !operationalRollbackTarget(state.Previous) {
 			return ErrActivation
 		}
 		return RollbackInstallation(storage)

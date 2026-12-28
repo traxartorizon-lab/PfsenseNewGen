@@ -1,53 +1,37 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="artex-csrf" content="%%CSRF_TOKEN%%">
-  <meta name="artex-can-write" content="%%CAN_WRITE%%">
-  <meta name="artex-operator" content="%%OPERATOR%%">
-  <title>ARTEX · NOC conectado</title>
-  <link rel="stylesheet" href="/artex-noc/dashboard.css">
-  <link rel="stylesheet" href="/artex-noc/connected.css">
-  <script type="module" src="/artex-noc/connected.js"></script>
-</head>
-<body class="connected-console">
+<meta name="artex-csrf" content="%%CSRF_TOKEN%%">
+<meta name="artex-can-write" content="%%CAN_WRITE%%">
+<meta name="artex-operator" content="%%OPERATOR%%">
+<section class="artex-noc" id="artex-noc" aria-label="pfSenseNewGen NOC">
   <a class="skip-link" href="#main">Ir para os bloqueios</a>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="ARTEX NOC">
-      <span class="connected-brand" aria-hidden="true">A</span>
-      <nav class="sidebar-navigation" aria-label="Seções">
-        <a class="nav-icon is-active" href="#main" title="Bloqueios" aria-label="Bloqueios">◈</a>
-        <a class="nav-icon" href="#exceptions" title="Exceções" aria-label="Exceções">◇</a>
-        <a class="nav-icon" href="#audit" title="Auditoria" aria-label="Auditoria">≡</a>
-      </nav>
-      <div class="sidebar-bottom"><span class="status-dot muted-dot" id="connectionDot"></span><span>NOC</span></div>
-    </aside>
-    <main class="main-content" id="main">
-      <header class="topbar">
-        <div class="brand-wordmark"><strong>ARTEX <span>Security</span></strong><span class="edition">NOC CONECTADO</span></div>
-        <span class="demo-badge" id="modeLabel">Laboratório: eventos sintéticos</span>
-        <div class="connected-operator"><span>Operador autenticado</span><strong id="operatorLabel">Carregando…</strong></div>
-      </header>
-      <div class="page-heading">
-        <div><p class="eyebrow">CONTENÇÃO · ESTADO DO SERVIDOR</p><h1>Centro de operações<span class="heading-dot">.</span></h1>
-          <p class="page-subtitle">Bloqueios, liberações e exceções confirmados pelo backend.</p>
-          <p class="admin-note" id="permissionLabel">Verificando privilégios e conexão…</p></div>
-        <div class="page-actions"><button class="button button-primary" id="refreshButton" type="button">Atualizar agora</button></div>
+  <header class="noc-heading">
+    <div><p class="eyebrow">PFSENSENEWGEN · CENTRO DE OPERAÇÕES</p><h1>Monitoramento de ameaças</h1><p class="noc-subtitle">Origens observadas, contenção e resposta em tempo real.</p></div>
+    <div class="noc-heading-actions"><span class="noc-live"><span id="connectionDot" class="status-dot muted-dot"></span><span id="modeLabel">Sincronizando</span></span><button class="button" id="refreshButton" type="button">Atualizar</button></div>
+  </header>
+  <section class="noc-health" aria-label="Estado da proteção">
+    <div><span class="noc-label">CONEXÃO</span><strong id="connectionLabel" role="status">Aguardando servidor</strong><small id="lastUpdate">Sem leitura confirmada</small></div>
+    <div><span class="noc-label">COLETA</span><strong id="sourceStatus" role="status">Aguardando coleta</strong></div>
+    <div><span class="noc-label">DETECÇÃO LOCAL</span><strong id="analysisStatus" role="status">Aguardando estado</strong></div>
+  </section>
+  <p class="connected-warning" id="staleWarning" role="alert">Aguardando um estado atual para liberar comandos.</p>
+  <div class="metrics" aria-label="Resumo do estado recebido">
+    <article class="metric-card"><span>Bloqueios ativos</span><strong id="activeCount" class="metric-number">—</strong><small>Confirmados no firewall</small></article>
+    <article class="metric-card metric-amber"><span>Pendentes</span><strong id="pendingCount" class="metric-number">—</strong><small>Aguardando confirmação</small></article>
+    <article class="metric-card metric-teal"><span>Liberações temporárias</span><strong id="releasedCount" class="metric-number">—</strong><small>Novo risco pode bloquear</small></article>
+    <article class="metric-card metric-blue"><span>Exceções permanentes</span><strong id="exceptionCount" class="metric-number">—</strong><small>Alertas continuam visíveis</small></article>
+  </div>
+  <div class="noc-overview">
+    <section class="connected-panel noc-path-panel" aria-labelledby="pathTitle">
+      <div class="panel-heading"><div><p class="eyebrow">ORIGEM → CONTENÇÃO</p><h2 id="pathTitle">Visão da rede</h2></div><span class="subtle-badge" id="overviewSourceCount">— origens</span></div>
+      <div class="noc-path">
+        <div class="noc-origins"><span class="noc-label">ORIGENS REGISTRADAS</span><div id="overviewSources">Aguardando dados</div><small>Localização geográfica não disponível.</small></div>
+        <div class="noc-firewall"><span class="noc-shield" aria-hidden="true">◇</span><strong>pfSense</strong><span>Firewall da rede</span><span class="noc-scope" id="overviewInterfaces">Interfaces aguardando dados</span></div>
+        <div class="noc-response"><span class="noc-label">MEDIDAS CONFIRMADAS</span><div><strong id="overviewBlocked">—</strong><span>Bloqueados</span></div><div><strong id="overviewReleased">—</strong><span>Liberados temporariamente</span></div><small id="overviewAssets">Ativos LAN: sem telemetria confirmada.</small></div>
       </div>
-      <section class="connection-strip" aria-label="Conexão com o servidor">
-        <div><strong id="connectionLabel" role="status">Conectando ao backend…</strong><p id="lastUpdate">Última atualização: aguardando</p></div>
-        <span>Consulta automática a cada 2 segundos</span>
-      </section>
-      <p class="connected-warning" id="staleWarning" role="alert">Comandos indisponíveis até receber um estado válido e saudável.</p>
-      <p class="admin-note" id="sourceStatus" role="status">Aguardando estado da coleta.</p>
-      <div class="metrics" aria-label="Resumo do estado recebido">
-        <article class="metric-card"><div class="metric-heading">Bloqueios ativos</div><div class="metric-number cyan-text" id="activeCount">—</div><p class="metric-foot">Status confirmado: bloqueado</p></article>
-        <article class="metric-card"><div class="metric-heading">Pendentes</div><div class="metric-number amber-text" id="pendingCount">—</div><p class="metric-foot">Aguardando confirmação</p></article>
-        <article class="metric-card"><div class="metric-heading">Liberados temporariamente</div><div class="metric-number" id="releasedCount">—</div><p class="metric-foot">Novo risco pode bloquear novamente</p></article>
-        <article class="metric-card"><div class="metric-heading">Exceções permanentes</div><div class="metric-number" id="exceptionCount">—</div><p class="metric-foot">Alertas continuam visíveis</p></article>
-      </div>
-      <p class="operation-status connected-operation" id="operationStatus" role="status" aria-live="polite">Nenhum comando enviado nesta sessão.</p>
+    </section>
+    <section class="connected-panel noc-timeline-panel" aria-labelledby="timelineTitle"><div class="panel-heading"><div><p class="eyebrow">RESPOSTA OPERACIONAL</p><h2 id="timelineTitle">Últimos eventos</h2></div><a href="#audit">Ver auditoria</a></div><ol class="noc-timeline" id="overviewTimeline"><li>Aguardando eventos</li></ol></section>
+  </div>
+  <div id="main" class="noc-section-anchor"></div>
+  <p class="operation-status" id="operationStatus" role="status" aria-live="polite">Nenhum comando enviado nesta sessão.</p>
       <section class="panel connected-panel" aria-labelledby="blocksTitle">
         <div class="panel-heading"><div><p class="eyebrow">CONTENÇÕES REGISTRADAS</p><h2 id="blocksTitle">Bloqueios e liberações</h2></div><span class="subtle-badge" id="sequenceLabel">SEQUÊNCIA —</span></div>
         <p class="panel-description">O desbloqueio afeta o IP, o tipo e o escopo exibidos. Escopo global abrange todas as interfaces. A tabela mantém o histórico recebido.</p>
@@ -60,16 +44,22 @@
         <div class="table-scroll"><table><caption class="sr-only">Exceções permanentes registradas</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Interface</th><th scope="col">Motivo</th><th scope="col">Operador / criação</th><th scope="col">Ação manual</th></tr></thead><tbody id="exceptionsBody"></tbody></table></div>
         <p class="empty-state" id="exceptionsEmpty">Aguardando estado do servidor.</p>
       </section>
+      <section class="panel connected-panel" aria-labelledby="sensorTitle">
+        <div class="panel-heading"><div><p class="eyebrow">REDE OBSERVADA</p><h2 id="sensorTitle">Fluxos e vínculo do ativo</h2></div></div>
+        <p class="admin-note" id="sensorStatus">Sensor de rede desabilitado ou ainda não validado.</p>
+        <p class="admin-note">Metadados de rede: bytes não comprovam exfiltração. Sem conteúdo de conexões criptografadas, estado interno do endpoint ou tráfego lateral fora do firewall. Tradução NAT não observada é indicada como desconhecida.</p>
+        <div class="table-scroll"><table><caption class="sr-only">Até 32 fluxos recentes do sensor passivo</caption><thead><tr><th>Interface / ativo DHCP</th><th>Cliente → servidor observados</th><th>Bytes envio / retorno</th><th>Horário / procedência</th></tr></thead><tbody id="sensorFlowsBody"></tbody></table></div>
+      </section>
       <section class="panel connected-panel" id="audit" aria-labelledby="auditTitle">
         <div class="panel-heading"><div><p class="eyebrow">REGISTRO DO SERVIDOR</p><h2 id="auditTitle">Auditoria de operações</h2></div></div>
         <p class="panel-description">Identidade, resultado e horário informados pelo backend autenticado.</p>
         <div class="table-scroll"><table><caption class="sr-only">Auditoria do servidor</caption><thead><tr><th scope="col">Horário / operador</th><th scope="col">Operação</th><th scope="col">Bloqueio</th><th scope="col">Motivo</th><th scope="col">Resultado</th></tr></thead><tbody id="auditBody"></tbody></table></div>
         <p class="empty-state" id="auditEmpty">Aguardando estado do servidor.</p>
       </section>
-      <footer class="console-footer"><div>ARTEX NOC · laboratório · API autenticada na mesma origem</div><span>Relógio de validade baseado no horário do servidor</span></footer>
-      <noscript><p class="noscript-note">Ative JavaScript para consultar o backend. Nenhuma ação pode ser enviada por esta página sem JavaScript.</p></noscript>
-    </main>
-  </div>
+
+  <details class="noc-coverage"><summary>Cobertura e sensores</summary><p id="coverageStatus">Aguardando cobertura confirmada.</p></details>
+  <footer class="console-footer"><span>Operador: <strong id="operatorLabel">Carregando…</strong></span><span id="permissionLabel">Verificando permissões</span><span>Atualização automática · 2 segundos</span></footer>
+  <noscript><p>Ative JavaScript para acompanhar os eventos. Nenhum comando será enviado sem JavaScript.</p></noscript>
   <dialog class="release-dialog connected-dialog" id="commandDialog" aria-labelledby="dialogTitle" aria-describedby="dialogScope dialogPolicy">
     <form id="commandForm">
       <h2 id="dialogTitle">Confirmar desbloqueio</h2>
@@ -82,5 +72,4 @@
       <div class="dialog-actions"><button class="button" type="button" id="cancelCommand">Cancelar</button><button class="button button-primary" id="confirmCommand" type="submit">Confirmar e enviar</button></div>
     </form>
   </dialog>
-</body>
-</html>
+</section>

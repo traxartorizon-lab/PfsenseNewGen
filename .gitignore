@@ -17,6 +17,7 @@ artifacts/
 artex-analysis/artex-analysis.exe
 artex-analysis/artex-analysis-freebsd-amd64
 lab/vm/
+lab/ai-cpu/
 *.vhd
 *.vhdx
 *.qcow2

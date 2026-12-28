@@ -1,20 +1,86 @@
 {
   "schemaVersion": 1,
-  "integrationStatus": "restricted_derivative_and_explicit_lab_pf_packet_enforcement_verified",
-  "purpose": "Analisar evidências e contexto com um recorte restrito derivado do ARTEX, submetendo recomendações à validação local. Execução padrão em simulação; aplicação real validada somente pelo helper explícito de LAB com escopo fixo.",
+  "integrationStatus": "original_artex_norma_runtime_implemented_native_acceptance_pending",
+  "purpose": "Complemento defensivo separado para pfSense oficial com ARTEX original/Norma/OpenAI restritos; configuração posterior pela GUI; regras locais independentes.",
   "sourceReference": {
     "snapshot": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
     "url": "https://github.com/Hinln/ARTEX/tree/e6ec56999175509551a1e43a3ee3b053d0941bd9",
     "sourceImported": true,
-    "sourceImportScope": "Adaptação do padrão Compactor.compress/Complete com tipos locais; LICENSE preservada e proveniência em artex-analysis/NOTICE.md.",
+    "sourceImportScope": "Original agent/provider factory and required Go production packages; immutable snapshot plus optional HTTPClient injection; provenance and patch preserved.",
     "fullSnapshotImported": false,
-    "normaSdkImported": false,
+    "normaSdkImported": true,
     "sourceSecurityAuditCompleted": false
   },
   "implementation": {
     "goModule": "artex-analysis",
-    "goVersionDeclared": "1.27.0",
-    "externalModuleDependencies": [],
+    "goVersionDeclared": "1.27.5",
+    "externalModuleDependencies": [
+      {
+        "path": "github.com/Autumn-27/artex",
+        "version": "v0.0.0-20261007125402-e6ec56999175",
+        "replacement": "./third_party/artex"
+      },
+      {
+        "path": "github.com/Autumn-27/norma",
+        "version": "v0.4.3",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/creack/pty",
+        "version": "v1.1.24",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/google/uuid",
+        "version": "v1.6.0",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/hinshun/vt10x",
+        "version": "v0.0.0-20220301184237-5011da428d02",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/jackc/pgpassfile",
+        "version": "v1.0.0",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/jackc/pgservicefile",
+        "version": "v0.0.0-20240606120523-5a60cdf6a761",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/jackc/pgx/v5",
+        "version": "v5.10.0",
+        "replacement": ""
+      },
+      {
+        "path": "github.com/jackc/puddle/v2",
+        "version": "v2.2.2",
+        "replacement": ""
+      },
+      {
+        "path": "golang.org/x/net",
+        "version": "v0.64.0",
+        "replacement": ""
+      },
+      {
+        "path": "golang.org/x/sync",
+        "version": "v0.25.0",
+        "replacement": ""
+      },
+      {
+        "path": "golang.org/x/text",
+        "version": "v0.44.0",
+        "replacement": ""
+      },
+      {
+        "path": "gopkg.in/yaml.v3",
+        "version": "v3.0.1",
+        "replacement": ""
+      }
+    ],
     "license": "AGPL-3.0-only",
     "normalizer": "lib/suricata.mjs",
     "contextAndDecisionValidator": "lib/analysis.mjs",
@@ -33,7 +99,17 @@
     "realFirewallActionsScope": "Somente ensaio root explícito em cmd/artex-lab-enforce, usando native/labpf, TAP, endereços de documentação fixos e child anchor userrules/artex_lab; sem recarga global de regras ou encerramento global de estados.",
     "localSourceValidationRecord": "LOCAL-SOURCE-VALIDATION.json",
     "pfLabValidationRecord": "PF-LAB-VALIDATION.json",
-    "dashboardConnectedToPipeline": false
+    "dashboardConnectedToPipeline": true,
+    "nativeServiceEntrypoint": "artex-analysis/cmd/artexd --supervise; explicit LAB activation only",
+    "nativeInstalledBuild": {
+      "sequence": 4,
+      "productionReady": false,
+      "sourceCommit": "59f9b36d92b866c939e8bd6768fa536945c7c46e1c61a2018872f14857598506",
+      "liveInferenceVerified": false,
+      "version": "0.1.3",
+      "files": 16,
+      "independentAcceptance": "pending"
+    }
   },
   "pfLabValidation": {
     "validationDate": "2026-12-08",
@@ -49,7 +125,10 @@
     "controlUnaffected": true,
     "manualAndPartialReleaseVerified": true,
     "freshRevisionBlocked": true,
-    "forwardedPacketTtl": { "before": 64, "after": 63 },
+    "forwardedPacketTtl": {
+      "before": 64,
+      "after": 63
+    },
     "expirySeconds": 10,
     "expiryRestoredTraffic": true,
     "mainRulesUnchanged": true,
@@ -69,20 +148,41 @@
     "localSourceEffectiveUid": 65534
   },
   "dashboardManualActions": {
-    "scope": "offline_synthetic_presentation_only",
+    "scope": "native_authenticated_NOC_and_own_PF_backend_implemented; independent acceptance pending",
     "confirmationAndReasonRequired": true,
     "temporaryReleaseMinutes": 15,
     "newRiskRevisionMayReblockBeforeDeadline": true,
     "deadlineRestoresOnlyStillLiveBlock": true,
-    "exceptions": "Manuais e removíveis, por IP exato, tipo de bloqueio e interface; alertas continuam visíveis.",
-    "auditAndExceptionsPersistent": false,
-    "firewallBackendConnected": false,
-    "operatorServerAuthenticationImplemented": false
+    "exceptions": "Manual exata por IP e tipo de ação; no serviço defense o escopo do PF é global, como mostrado antes da confirmação. Alertas/auditoria persistem.",
+    "auditAndExceptionsPersistent": true,
+    "firewallBackendConnected": true,
+    "operatorServerAuthenticationImplemented": true
   },
   "analysisRequirements": {
-    "inputs": ["bounded_normalized_evidence", "evidence_ids", "pseudonymous_subject_and_peer_refs", "host_selected_candidates", "context_digest", "expiry"],
-    "outputs": ["classification", "referenced_evidence_ids", "candidate_id", "offered_action_and_risk", "reason", "summary", "packet_id_and_digest"],
-    "localPrivateContext": ["literal_addresses", "candidate_action_templates", "normalizer_revision", "policy_fingerprint", "relevant_asset_binding_generations"],
+    "inputs": [
+      "bounded_normalized_evidence",
+      "evidence_ids",
+      "pseudonymous_subject_and_peer_refs",
+      "host_selected_candidates",
+      "context_digest",
+      "expiry"
+    ],
+    "outputs": [
+      "classification",
+      "referenced_evidence_ids",
+      "candidate_id",
+      "offered_action_and_risk",
+      "reason",
+      "summary",
+      "packet_id_and_digest"
+    ],
+    "localPrivateContext": [
+      "literal_addresses",
+      "candidate_action_templates",
+      "normalizer_revision",
+      "policy_fingerprint",
+      "relevant_asset_binding_generations"
+    ],
     "humanApprovalRequiredPerEvent": false,
     "localPolicyValidationRequired": true,
     "arbitraryTargetSelectionAllowed": false,
@@ -93,7 +193,15 @@
     "knownReviewedSignaturesPreventBeforeAnalysis": true,
     "unknownAlertsMayOfferCandidates": "Somente com tupla original coerente, escopo permitido e contadores nas duas vias; não equivale a invasão confirmada.",
     "networkAlertsMayCreateLanQuarantine": false,
-    "revalidateBeforeAdmission": ["evidence_scope", "allowed_action_and_risk", "digest", "expiry", "replay", "current_policy", "relevant_asset_bindings"],
+    "revalidateBeforeAdmission": [
+      "evidence_scope",
+      "allowed_action_and_risk",
+      "digest",
+      "expiry",
+      "replay",
+      "current_policy",
+      "relevant_asset_bindings"
+    ],
     "benignDecisionMayReleaseExistingBlocks": false
   },
   "inferenceBackends": {
@@ -108,11 +216,12 @@
       "clientImplemented": true,
       "explicitOptInFlag": "--openai",
       "nativeExplicitOptInFlag": "-analysis openai",
-      "requiredEnvironment": ["OPENAI_API_KEY", "ARTEX_LLM_MODEL"],
+      "requiredEnvironment": [],
       "fixedEndpoint": "https://api.openai.com/v1/chat/completions",
       "paidCallsMade": false,
       "modelCompatibilityValidatedWithLiveApi": false,
-      "providerRedundancyImplemented": false
+      "providerRedundancyImplemented": false,
+      "serviceConfiguration": "private native GUI; root0600 credential; service never reads environment secrets"
     },
     "localModelImplemented": false
   },
@@ -129,9 +238,9 @@
     "maxOutputTokens": 1500,
     "demoGoMemoryTarget": "64MiB via GOMEMLIMIT; não é teto rígido de RAM do processo ou do conjunto.",
     "nativeGuestMemoryGiB": 4,
-    "nativeGuestNetwork": "Duas interfaces em redes privadas; sem coleta real. LAN sintética 192.168.10.0/24 difere da LAN real 192.168.1.0/24.",
+    "nativeGuestNetwork": "Dois switches Internal dedicados; WAN/LAN documentação; sem NAT/uplink/GW.",
     "performanceMeasuredOnTargetHardware": false,
-    "fallback": "Intenções preventivas locais já admitidas não aguardam a análise nem dependem da disponibilidade da API. O adaptador PF atual é restrito ao ensaio de LAB; o conector de produção ainda não existe."
+    "fallback": "Regras locais determinísticas de prova WAN forte funcionam sem chave/provedor e são identificadas separadamente de ARTEX; aceite nativo desta revisão pendente."
   },
   "hardwareProfiles": {
     "high": {
@@ -144,9 +253,18 @@
       "complexLocalModelImplemented": false,
       "modelFitIn8GiBGuaranteed": false,
       "performanceMeasured": false,
-      "baseMedia": "Cópia verificada do Netgate Installer oficial 1.2, que exige Internet; não é novo instalador pfSense offline."
+      "baseMedia": "Cópia verificada do Netgate Installer oficial 1.2, que exige Internet; não é novo instalador pfSense offline.",
+      "runtimeConfigurationImplemented": true
     }
   },
-  "notImplemented": ["sensor e ingestão autenticados", "pacote, serviço e conector de produção pf/pfSense", "watchdog independente após morte do helper", "persistência e reconciliação após reinício", "sincronização real de DHCP/ARP/ND", "fila e quotas de serviço", "redundância de provedores ou modelo local", "dashboard ligada ao pipeline/PF com autenticação de operador em servidor", "avaliação de detecção e desempenho no hardware alvo"],
-  "notes": "Derivado restrito executado no pfSense CE 2.9.2. A prova PF aplicou regras reais a pacotes controlados no LAB; observações e resposta analítica fixture permaneceram sintéticas, sem chamada à API ou detecção de ataque real. O agente padrão continua em simulação. Não é o ARTEX completo nem um pacote pfSense de produção. A ISO gerada contém dados e não é instalador offline. Auditoria de kernel/backports e desempenho no hardware alvo continuam pendentes; não há garantia de ausência de CVEs."
+  "notImplemented": [
+    "aceite independente dos gates do complemento",
+    "Suricata oficial passivo: arquitetura aprovada, compatibilidade/assinaturas/CVEs ainda em gate",
+    "coleta/correlação LAN e upload integrada ao sensor aprovado",
+    "inferência real: configuração API posterior pela GUI",
+    "benchmark físico Celeron e High",
+    "redundância de provedor/modelo local",
+    "ISO offline após complemento aceito"
+  ],
+  "notes": "Não reclassificar evidências históricas, fixtures ou classificador estatístico como ARTEX. Build/compilação não comprovam instalação nem inferência real. Norma: licença não comprovada bloqueia distribuição pública do binário afetado. Produção não aprovada."
 }

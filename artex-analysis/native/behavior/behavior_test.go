@@ -17,7 +17,7 @@ func logLine(port int) string {
 	return fmt.Sprintf("5,,,1000000103,hn0,match,block,in,4,0x0,,64,42,0,DF,6,tcp,60,203.0.113.9,192.168.1.20,55555,%d,0,S,1,,65535,,", port)
 }
 
-func TestARTEXProbeCannotWidenToUploadOrLANQuarantine(t *testing.T) {
+func TestFixtureProbeCannotWidenToUploadOrLANQuarantine(t *testing.T) {
 	data, err := os.ReadFile("../../../config/lab.json")
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +48,38 @@ func TestARTEXProbeCannotWidenToUploadOrLANQuarantine(t *testing.T) {
 	r.Source = r.Destination
 	if _, _, err := detector.Probe(context.Background(), Signal{Source: r.Source, Interface: r.Interface, SignatureID: analysis.SignalPortDiversity, Count: 12, ObservedAt: time.Now().UTC()}); err == nil {
 		t.Fatal("LAN source accepted as external")
+	}
+}
+
+func TestOfflineLocalRuleNeedsStrongFreshWANProof(t *testing.T) {
+	data, _ := os.ReadFile("../../../config/lab.json")
+	var cfg policy.Config
+	_ = json.Unmarshal(data, &cfg)
+	cfg.Collectors["pf-local"] = []string{"external_probe"}
+	engine, _ := policy.New(cfg)
+	d, err := NewDetector(engine, nil, map[string]string{"hn0": "wan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := ParseCSV(logLine(80))
+	s := Signal{Source: r.Source, Interface: r.Interface, SignatureID: analysis.SignalPortDiversity, Count: 11, ObservedAt: time.Now().UTC()}
+	if b, _, err := d.ProbeLocal(s); err != nil || len(b) != 0 {
+		t.Fatal("weak evidence contained")
+	}
+	s.Count = 12
+	b, risk, err := d.ProbeLocal(s)
+	if err != nil || risk != "high" || len(b) != 1 || b[0].Action != "block_source" || !strings.HasPrefix(b[0].EvidenceID, "local-pf-") {
+		t.Fatal("offline local rule", b, risk, err)
+	}
+	if again, _, err := d.ProbeLocal(s); err != nil || len(again) != 0 {
+		t.Fatal("same proof replay renewed containment", again, err)
+	}
+	s.ObservedAt = time.Now().Add(-6 * time.Second)
+	if _, _, err = d.ProbeLocal(s); err == nil {
+		t.Fatal("stale proof contained")
+	}
+	if _, _, err = d.Probe(context.Background(), s); err != analysis.ErrProviderUnavailable {
+		t.Fatal("offline inference falsely available")
 	}
 }
 

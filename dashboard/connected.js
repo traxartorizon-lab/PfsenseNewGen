@@ -60,11 +60,13 @@ export function parseSnapshot(value) {
   if (!['synthetic_lab', 'defense'].includes(s.mode) || typeof s.healthy !== 'boolean' || !Number.isSafeInteger(s.sequence) || s.sequence < 0) fail('invalid_snapshot');
   return Object.freeze({ mode: s.mode, healthy: s.healthy, sequence: s.sequence, generatedAt: timestamp(s.generatedAt),
     notices: boundedNotices(s.notices ?? []),
+    sensor: s.sensor ? (() => { const v=record(s.sensor);if(!Number.isSafeInteger(v.epoch)||v.epoch<0||!Array.isArray(v.flows)||v.flows.length>32)fail('invalid_snapshot');return Object.freeze({state:textField(v.state,128),epoch:v.epoch,lastMetadata:timestamp(v.lastMetadata,true),flows:v.flows.map(row=>{const r=record(row),f=record(r.flow);for(const c of [f.bytesToServer,f.bytesToClient,f.packetsToServer,f.packetsToClient])if(!Number.isSafeInteger(c)||c<0)fail('invalid_snapshot');return Object.freeze({interface:textField(r.interface,32),assetId:textField(r.assetId??'',128,true),bindingId:textField(r.bindingId??'',128,true),source:textField(f.sourceIp,64),destination:textField(f.destinationIp,64),protocol:textField(f.protocol,16),sent:f.bytesToServer,received:f.bytesToClient,at:timestamp(f.observedAt),nat:textField(r.natTranslation,64)});})}); })() : null,
+    usage: s.usage ? (() => { const u=record(s.usage), reserved=record(u.reserved), limits=record(u.limits); for (const v of [reserved.requests,reserved.inputTokens,reserved.outputTokens,reserved.estimatedMicrosUSD,limits.dailyRequests,limits.dailyMicrosUSD]) if (!Number.isSafeInteger(v)||v<0) fail('invalid_snapshot');return Object.freeze({requests:reserved.requests,inputTokens:reserved.inputTokens,outputTokens:reserved.outputTokens,cost:reserved.estimatedMicrosUSD,dailyRequests:limits.dailyRequests,budget:limits.dailyMicrosUSD}); })() : null,
     blocks: boundedRows(s.blocks, 128, b => {
       if (!Number.isSafeInteger(b.revision) || b.revision < 1) fail('invalid_snapshot');
       return { id: textField(b.id, 200), revision: b.revision, action: textField(b.action, 64), alias: textField(b.alias, 128, true),
         ip: textField(b.ip, 64), interface: textField(b.interface, 64), originInterface: textField(b.originInterface ?? '',32,true), risk: textField(b.risk, 64), observedAt: timestamp(b.observedAt),
-        expiresAt: timestamp(b.expiresAt, true), status: textField(b.status, 64), reason: textField(b.reason ?? '', 1024, true) };
+        expiresAt: timestamp(b.expiresAt, true), status: textField(b.status, 64), reason: textField(b.reason ?? '', 1024, true), evidenceId:textField(b.evidenceId??'',128,true),assetId:textField(b.assetId??'',128,true),bindingId:textField(b.bindingId??'',128,true),decisionSource:textField(b.decisionSource??'',64,true) };
     }),
     exceptions: boundedRows(s.exceptions, 128, e => ({ id: textField(e.id, 200), blockId: textField(e.blockId, 200),
       action: textField(e.action, 64), ip: textField(e.ip, 64), interface: textField(e.interface, 64), reason: textField(e.reason, 1024, true),
@@ -192,12 +194,26 @@ export function createConnectedController({ fetchFn = globalThis.fetch.bind(glob
 
 function dateLabel(value) { return value ? new Date(value).toLocaleString('pt-BR', { hour12: false }) : 'Sem prazo informado'; }
 function actionLabel(value) { return Object.hasOwn(ACTIONS, value) ? ACTIONS[value] : 'Tipo desconhecido'; }
+function auditLabel(value) { const labels = {observe:'Nova detecção',expire:'Expiração do bloqueio',reconcile:'Sincronização das regras'}; return Object.hasOwn(COMMANDS,value) ? COMMANDS[value] : Object.hasOwn(labels,value) ? labels[value] : value; }
+function resultLabel(value) { return value === 'applied' ? 'Aplicado' : value === 'failed' ? 'Falha' : value; }
 function stateLabel(value) { return Object.hasOwn(STATES, value) ? STATES[value] : 'Estado desconhecido'; }
 function remaining(expiresAt, clock) {
   if (!expiresAt || clock === null) return 'Sem prazo informado';
   const seconds = Math.max(0, Math.ceil((Date.parse(expiresAt) - clock) / 1000));
   if (!seconds) return 'Prazo atingido · aguardando servidor';
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s restantes`;
+}
+
+export function buildNOCOverview(snapshot) {
+  const blocks = snapshot?.blocks ?? [], flows = snapshot?.sensor?.flows ?? [];
+  const sources = [...blocks].filter(b => b.action === 'block_source').sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt));
+  const seen = new Set();
+  const origins = sources.filter(b => { if (seen.has(b.ip)) return false; seen.add(b.ip); return true; }).slice(0, 4);
+  return { origins, sourceCount: new Set(sources.map(b => b.ip)).size,
+    interfaces: [...new Set(sources.map(b => b.originInterface || b.interface))].slice(0, 4),
+    blocked: blocks.filter(b => b.status === 'blocked').length, released: blocks.filter(b => b.status === 'released').length,
+    assets: new Set(flows.filter(f => f.assetId).map(f => f.assetId)).size,
+    events: [...(snapshot?.audit ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5) };
 }
 
 export function startConnectedPage(doc = globalThis.document, env = globalThis) {
@@ -255,8 +271,32 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
   }
   function render() {
     const snapshot = controller.state.snapshot;
-    if (el('modeLabel')) el('modeLabel').textContent = snapshot?.mode === 'defense' ? 'Defesa local' : 'Laboratório: eventos sintéticos';
+    if (el('overviewSources')) {
+      const view = buildNOCOverview(snapshot);
+      el('overviewSources').replaceChildren(...view.origins.map(origin => {
+        const node = make('div', undefined, 'noc-origin');
+        node.append(make('strong', origin.ip, 'mono'), make('small', `${origin.originInterface || origin.interface} · ${stateLabel(origin.status)}`));
+        return node;
+      }));
+      if (!view.origins.length) el('overviewSources').append(make('p', snapshot ? 'Nenhuma origem registrada.' : 'Aguardando dados do servidor.'));
+      el('overviewSourceCount').textContent = snapshot ? `${view.sourceCount} ${view.sourceCount === 1 ? 'origem' : 'origens'}` : 'Aguardando';
+      el('overviewInterfaces').textContent = view.interfaces.length ? view.interfaces.join(' · ') : snapshot ? 'Sem origem observada' : 'Aguardando interfaces';
+      el('overviewBlocked').textContent = snapshot ? view.blocked : '—';
+      el('overviewReleased').textContent = snapshot ? view.released : '—';
+      el('overviewAssets').textContent = view.assets ? `${view.assets} ativos LAN com vínculo confirmado.` : 'Ativos LAN: sem telemetria confirmada.';
+      el('overviewTimeline').replaceChildren(...view.events.map(event => {
+        const node = make('li', undefined, 'noc-event');
+        node.append(make('small', dateLabel(event.at)), make('strong', auditLabel(event.action)), make('span', `${event.operator} · ${resultLabel(event.result)}`));
+        return node;
+      }));
+      if (!view.events.length) el('overviewTimeline').append(make('li', snapshot ? 'Nenhum evento registrado.' : 'Aguardando eventos.'));
+    }
+    if (el('modeLabel')) el('modeLabel').textContent = snapshot ? snapshot.mode === 'defense' ? 'Defesa local' : 'Laboratório: eventos sintéticos' : 'Sincronizando';
     if (el('sourceStatus')) el('sourceStatus').textContent = !snapshot ? 'Aguardando estado da coleta.' : snapshot.mode !== 'defense' ? 'Evidências sintéticas; sem sensor de produção.' : !snapshot.notices.includes('collector_ready') ? 'Coleta não confirmada; liberações confirmadas pelo firewall continuam disponíveis.' : snapshot.notices.includes('collector_overloaded') ? 'Sobrecarga na coleta; cobertura parcial. Confira os bloqueios e as exceções.' : 'Coleta local ativa.';
+    if(el('sensorStatus'))el('sensorStatus').textContent=snapshot?.sensor ? `Sensor: ${snapshot.sensor.state} · Últimos metadados: ${dateLabel(snapshot.sensor.lastMetadata)} · Suspeita baseada na rede; sem comprovação de comprometimento interno.` : 'Sensor de rede desabilitado ou ainda não validado.';
+    if(el('sensorFlowsBody')){el('sensorFlowsBody').replaceChildren();for(const f of snapshot?.sensor?.flows??[]){const row=make('tr');cell(row,f.interface,f.assetId||'Sem vínculo DHCP atual');cell(row,`${f.source} → ${f.destination}`,f.protocol);cell(row,`${f.sent} / ${f.received}`,'Contadores observados; sem conclusão sobre conteúdo');cell(row,dateLabel(f.at),f.nat==='not_observed'?'Tupla do sensor; tradução NAT desconhecida':f.nat);el('sensorFlowsBody').append(row);}}
+    if(el('analysisStatus')) el('analysisStatus').textContent = snapshot?.mode === 'defense' ? 'Regras locais · sem provedor de IA' : 'Aguardando estado da detecção.';
+    if(el('coverageStatus')) el('coverageStatus').textContent = snapshot?.mode==='defense' ? 'Cobertura atual: probes IPv4 negados na WAN. Sensor de upload e comprometimento LAN indisponível; IPv6 suspenso. Tráfego lateral no mesmo segmento não cruza o firewall.' : 'Laboratório: evidências sintéticas.';
     if (snapshot) {
       el('activeCount').textContent = snapshot.blocks.filter(b => b.status === 'blocked').length;
       el('pendingCount').textContent = snapshot.blocks.filter(b => b.status === 'pending').length;
@@ -265,11 +305,11 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('sequenceLabel').textContent = `SEQUÊNCIA ${snapshot.sequence}`;
       const rows = snapshot.blocks.map(block => {
         const row = make('tr');
-        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, `Origem: ${block.originInterface || 'não informada'}`, `${block.interface === 'global' ? 'Global · todas as interfaces' : block.interface} · ${block.alias}`, 'mono');
+        cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, `Origem: ${block.originInterface || 'não informada'}`, `${block.interface === 'global' ? 'Global · todas as interfaces' : block.interface} · ${block.alias} · ${block.assetId||'ativo não identificado'} · ${block.bindingId||'sem vínculo'}`, 'mono');
         cell(row, block.risk); const time = cell(row, dateLabel(block.observedAt));
         const expiry = make('span', remaining(block.expiresAt, controller.serverNow()), 'cell-secondary'); expiry.dataset.expires = block.expiresAt; time.append(expiry);
         const status = make('td'), badge = make('span', stateLabel(block.status), 'connected-status');
-        badge.dataset.state = Object.hasOwn(STATES, block.status) ? block.status : 'unknown'; status.append(badge, make('span', block.reason || 'Sem motivo informado', 'cell-secondary')); row.append(status);
+        badge.dataset.state = Object.hasOwn(STATES, block.status) ? block.status : 'unknown'; status.append(badge, make('span', block.reason || 'Sem motivo informado', 'cell-secondary'),make('span',`${block.decisionSource==='local_deterministic_rule'?'Regra local determinística':block.decisionSource==='artex_validated_response'?'Decisão legada (somente histórico)':'Política do sensor'} · Prova ${block.evidenceId||'não informada'}`,'cell-secondary')); row.append(status);
         buttonCell(row, 'Desbloquear', block.id, 'release', controller.writable() && block.status === 'blocked' && Object.hasOwn(ACTIONS, block.action));
         return row;
       });
@@ -283,8 +323,8 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('exceptionsBody').replaceChildren(...exceptions);
       el('exceptionsEmpty').hidden = exceptions.length > 0; el('exceptionsEmpty').textContent = 'Nenhuma exceção permanente registrada.';
       const audit = [...snapshot.audit].reverse().map(entry => {
-        const row = make('tr'); cell(row, dateLabel(entry.at), entry.operator); cell(row, Object.hasOwn(COMMANDS, entry.action) ? COMMANDS[entry.action] : entry.action);
-        cell(row, entry.blockId, undefined, 'mono'); cell(row, entry.reason); cell(row, entry.result); return row;
+        const row = make('tr'); cell(row, dateLabel(entry.at), entry.operator); cell(row, auditLabel(entry.action));
+        cell(row, entry.blockId, undefined, 'mono'); cell(row, entry.reason); cell(row, resultLabel(entry.result)); return row;
       });
       el('auditBody').replaceChildren(...audit);
       el('auditEmpty').hidden = audit.length > 0; el('auditEmpty').textContent = 'Nenhuma operação registrada na auditoria recebida.';

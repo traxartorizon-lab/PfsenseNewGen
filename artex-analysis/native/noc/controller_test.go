@@ -126,6 +126,28 @@ func TestTemporaryReleaseNewEvidenceAndExpiry(t *testing.T) {
 	}
 }
 
+func TestLocalAndAnalyticalCopiesOfOneProofCannotCancelRelease(t *testing.T) {
+	c, k, _ := fixture(t)
+	proof := "pf-" + strings.Repeat("a", 64)
+	local := observation(testNow, 1, "local-"+proof)
+	local.Block.EvidenceID = local.Block.EventID
+	b := observe(t, c, local, testNow)
+	if _, err := c.Execute(cmd("release_temporary", b, "release-proof"), admin, testNow.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	calls := len(k.calls)
+	analytical := observation(testNow, 2, proof)
+	analytical.Block.EvidenceID = proof
+	if err := c.Observe(analytical, testNow.Add(2*time.Second)); !errors.Is(err, ErrStaleObservation) || k.entries[b.ID] || len(k.calls) != calls || c.Snapshot(testNow.Add(2 * time.Second)).Blocks[0].Status != "released" {
+		t.Fatal("same proof cancelled operator release", err)
+	}
+	fresh := observation(testNow.Add(3*time.Second), 3, "pf-"+strings.Repeat("b", 64))
+	fresh.Block.EvidenceID = fresh.Block.EventID
+	if err := c.Observe(fresh, testNow.Add(3*time.Second)); err != nil || !k.entries[b.ID] {
+		t.Fatal("new proof did not reblock", err)
+	}
+}
+
 func TestExceptionsAreExactAndAlertsRemain(t *testing.T) {
 	c, k, _ := fixture(t)
 	b := observe(t, c, observation(testNow, 1, "event-1"), testNow)
@@ -181,6 +203,7 @@ func TestLANExceptionDoesNotFollowReassignedAddress(t *testing.T) {
 	o.ObservedAt = testNow.Add(time.Second)
 	o.Block.Revision = 2
 	o.Block.EventID = "lan-2"
+	o.Block.EvidenceID = "evidence-lan-2" // New asset binding requires new evidence, not a reused old proof.
 	o.AssetID = "asset-2"
 	o.BindingID = "binding-2"
 	o.Generation = 2

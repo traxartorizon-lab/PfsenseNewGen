@@ -166,7 +166,7 @@ func allowedAction(detector, action string) bool {
 		return action == "block_source" || action == "block_destination"
 	case "suspicious_destination":
 		return action == "block_destination"
-	case "lan_compromise":
+	case "lan_compromise", "lan_network_suspicion":
 		return action == "quarantine_host"
 	}
 	return false
@@ -234,6 +234,9 @@ func (l *Ledger) validateTemplate(event policy.Event, action string, channel eve
 		return policy.Event{}, errors.New("invalid_candidate")
 	}
 	if event.Detector == "lan_compromise" && evidence.Kind != "endpoint.alert" {
+		return policy.Event{}, errors.New("invalid_candidate_binding")
+	}
+	if event.Detector == "lan_network_suspicion" && evidence.Kind != "network.alert" {
 		return policy.Event{}, errors.New("invalid_candidate_binding")
 	}
 	var err error
@@ -315,7 +318,7 @@ func (l *Ledger) Record(normalized eve.Result, channel eve.Channel, now time.Tim
 		switch normalized.PolicyEvent.Detector {
 		case "external_attack":
 			action = "block_source"
-		case "lan_compromise":
+		case "lan_compromise", "lan_network_suspicion":
 			action = "quarantine_host"
 		}
 		event, err := l.validateTemplate(*normalized.PolicyEvent, action, channel, e, now)

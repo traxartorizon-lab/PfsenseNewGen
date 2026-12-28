@@ -73,6 +73,9 @@ type Result struct {
 	Evidence           *Evidence     `json:"evidence,omitempty"`
 	PolicyEvent        *policy.Event `json:"policyEvent,omitempty"`
 	AnalysisCandidates []Candidate   `json:"analysisCandidates"`
+	// A network suspicion still needs independent correlation and a current
+	// DHCP binding in the runtime; it is never an endpoint-compromise claim.
+	NetworkSuspect *policy.Event `json:"networkSuspect,omitempty"`
 }
 
 type Collector struct {
@@ -81,6 +84,7 @@ type Collector struct {
 
 // RawMessage preserves decimal identifiers during configuration decoding.
 type Rule struct {
+	Interfaces  []string        `json:"interfaces,omitempty"`
 	SignatureID json.RawMessage `json:"signatureId"`
 	GID         json.RawMessage `json:"gid"`
 	Rev         json.RawMessage `json:"rev"`
@@ -99,7 +103,10 @@ type Config struct {
 	Rules              []Rule               `json:"rules"`
 }
 
-type compiledRule struct{ signatureID, gid, rev, direction, actor, detector, risk, protocol string }
+type compiledRule struct {
+	signatureID, gid, rev, direction, actor, detector, risk, protocol string
+	interfaces                                                        map[string]bool
+}
 type Normalizer struct {
 	lans          []netip.Prefix
 	wan, internal map[string]bool
@@ -167,7 +174,10 @@ func New(cfg Config) (*Normalizer, error) {
 	}
 	keys := map[string]bool{}
 	for _, rule := range cfg.Rules {
-		if !directionValid(rule.Direction) || !oneOf(rule.Actor, "source", "destination", "flow_client", "flow_server") || !oneOf(rule.Detector, "external_attack", "suspicious_destination") || !oneOf(rule.Risk, risks...) {
+		if !directionValid(rule.Direction) || !oneOf(rule.Actor, "source", "destination", "flow_client", "flow_server") || !oneOf(rule.Detector, "external_attack", "suspicious_destination", "lan_network_suspicion") || !oneOf(rule.Risk, risks...) {
+			return bad()
+		}
+		if rule.Detector == "lan_network_suspicion" && rule.Actor != "flow_client" {
 			return bad()
 		}
 		sid, err1 := decimalID(rule.SignatureID)
@@ -180,13 +190,20 @@ func New(cfg Config) (*Normalizer, error) {
 		if err != nil {
 			return bad()
 		}
-		keyBytes, _ := json.Marshal([]string{gid, sid, rev, rule.Direction})
+		interfaces := map[string]bool{}
+		for _, v := range rule.Interfaces {
+			if (!n.wan[v] && !n.internal[v]) || interfaces[v] {
+				return bad()
+			}
+			interfaces[v] = true
+		}
+		keyBytes, _ := json.Marshal([]any{gid, sid, rev, rule.Direction, rule.Interfaces})
 		key := string(keyBytes)
 		if keys[key] {
 			return bad()
 		}
 		keys[key] = true
-		n.rules = append(n.rules, compiledRule{sid, gid, rev, rule.Direction, rule.Actor, rule.Detector, rule.Risk, proto})
+		n.rules = append(n.rules, compiledRule{sid, gid, rev, rule.Direction, rule.Actor, rule.Detector, rule.Risk, proto, interfaces})
 	}
 	return n, nil
 }
@@ -198,15 +215,15 @@ type recordDTO struct {
 	EventType       string          `json:"event_type"`
 	FlowID          json.RawMessage `json:"flow_id"`
 	SourceIP        string          `json:"src_ip"`
-	SourcePort      json.RawMessage `json:"src_port"`
+	SourcePort      json.RawMessage `json:"src_port,omitempty"`
 	DestinationIP   string          `json:"dest_ip"`
-	DestinationPort json.RawMessage `json:"dest_port"`
+	DestinationPort json.RawMessage `json:"dest_port,omitempty"`
 	Protocol        string          `json:"proto"`
 	Direction       string          `json:"direction"`
-	Alert           json.RawMessage `json:"alert"`
-	Flow            json.RawMessage `json:"flow"`
-	TxID            json.RawMessage `json:"tx_id"`
-	PcapCount       json.RawMessage `json:"pcap_cnt"`
+	Alert           json.RawMessage `json:"alert,omitempty"`
+	Flow            json.RawMessage `json:"flow,omitempty"`
+	TxID            json.RawMessage `json:"tx_id,omitempty"`
+	PcapCount       json.RawMessage `json:"pcap_cnt,omitempty"`
 }
 type alertDTO struct {
 	SignatureID json.RawMessage `json:"signature_id"`
@@ -348,7 +365,7 @@ func (n *Normalizer) Normalize(data []byte, channel Channel) Result {
 	var approved *compiledRule
 	for i := range n.rules {
 		r := &n.rules[i]
-		if r.signatureID == sid && gid != nil && r.gid == *gid && rev != nil && r.rev == *rev && r.direction == record.Direction && r.protocol == proto {
+		if r.signatureID == sid && gid != nil && r.gid == *gid && rev != nil && r.rev == *rev && r.direction == record.Direction && r.protocol == proto && (len(r.interfaces) == 0 || r.interfaces[channel.InterfaceID]) {
 			approved = r
 			break
 		}
@@ -370,6 +387,10 @@ func (n *Normalizer) Normalize(data []byte, channel Channel) Result {
 			}
 		}
 		ifaceValid := (approved.detector == "external_attack" && n.wan[channel.InterfaceID]) || (approved.detector == "suspicious_destination" && n.internal[channel.InterfaceID])
+		if approved.detector == "lan_network_suspicion" && flow != nil && n.internal[channel.InterfaceID] && n.roleValid(peer, subject) {
+			event := makeEvent(approved.detector, approved.risk, subject, peer, "")
+			result.NetworkSuspect = &event
+		}
 		if subject.IsValid() && n.roleValid(subject, peer) && ifaceValid {
 			event := makeEvent(approved.detector, approved.risk, subject, peer, "")
 			result.PolicyEvent = &event

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	analysis "github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/noc"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
 	"io"
@@ -156,22 +157,28 @@ func (s *Store) Save(state noc.State) error {
 	if s.closed {
 		return errLocal
 	}
+	data, err := json.Marshal(state)
+	if err != nil || len(data) > maxState {
+		return errLocal
+	}
+	return s.saveJSON(s.statePath, data)
+}
+
+// Caller holds the exclusive store mutex and native .noc.lock. Budget state is
+// separate so file rollback does not change the older NOC journal schema.
+func (s *Store) saveJSON(path string, data []byte) error {
 	if _, err := protected(s.dir, true); err != nil {
 		return err
 	}
-	if _, err := os.Lstat(s.statePath); err == nil {
-		if _, err := protected(s.statePath, false); err != nil {
+	if _, err := os.Lstat(path); err == nil {
+		if _, err := protected(path, false); err != nil {
 			return err
 		}
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	data, err := json.Marshal(state)
-	if err != nil || len(data) > maxState {
-		return errLocal
-	}
 	var nonce [16]byte
-	if _, err = rand.Read(nonce[:]); err != nil {
+	if _, err := rand.Read(nonce[:]); err != nil {
 		return err
 	}
 	tmp := filepath.Join(s.dir, ".noc-state-"+hex.EncodeToString(nonce[:])+".tmp")
@@ -195,7 +202,7 @@ func (s *Store) Save(state noc.State) error {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	if err = os.Rename(tmp, s.statePath); err != nil {
+	if err = os.Rename(tmp, path); err != nil {
 		return err
 	}
 	renamed = true
@@ -205,6 +212,44 @@ func (s *Store) Save(state noc.State) error {
 	}
 	defer dir.Close()
 	return dir.Sync()
+}
+
+func (s *Store) LoadUsage() (analysis.UsageState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var state analysis.UsageState
+	if s.closed {
+		return state, errLocal
+	}
+	path := filepath.Join(s.dir, "openai-usage.json")
+	if _, err := protected(s.dir, true); err != nil {
+		return state, err
+	}
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		return state, nil
+	}
+	f, err := openPrivate(path, syscall.O_RDONLY)
+	if err != nil {
+		return state, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, 4097))
+	if err != nil || safejson.Decode(data, &state, 4096, false) != nil || !state.Valid() {
+		return state, errLocal
+	}
+	return state, nil
+}
+func (s *Store) SaveUsage(state analysis.UsageState) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || !state.Valid() {
+		return errLocal
+	}
+	data, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return s.saveJSON(filepath.Join(s.dir, "openai-usage.json"), data)
 }
 func (s *Store) Close() error {
 	s.mu.Lock()

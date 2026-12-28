@@ -67,6 +67,7 @@ type Binding struct {
 	AssetID    string `json:"assetId"`
 	BindingID  string `json:"bindingId"`
 	ValidUntil string `json:"validUntil"`
+	ValidFrom  string `json:"validFrom,omitempty"`
 	Generation uint64 `json:"generation"`
 }
 type StateInvalidation struct {

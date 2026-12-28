@@ -6,12 +6,16 @@ package noclocal
 import (
 	"context"
 	"errors"
+	analysis "github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/noc"
 )
 
 var unsupported = errors.New("noc_local_requires_freebsd_amd64")
 
 type Store struct{}
+
+func (*Store) LoadUsage() (analysis.UsageState, error) { return analysis.UsageState{}, unsupported }
+func (*Store) SaveUsage(analysis.UsageState) error     { return unsupported }
 
 func OpenStore() (*Store, error)                   { return nil, unsupported }
 func OpenDefenseStore() (*Store, error)            { return nil, unsupported }

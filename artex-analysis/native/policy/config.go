@@ -22,6 +22,7 @@ var detectorActions = map[string][]string{
 	"external_attack":        {"block_source", "block_destination"},
 	"suspicious_destination": {"block_destination"},
 	"lan_compromise":         {"quarantine_host"},
+	"lan_network_suspicion":  {"quarantine_host"},
 }
 var actionAliases = map[string]string{
 	"block_source": "AI_SUSPECT_SOURCES", "block_destination": "AI_SUSPECT_DESTS", "quarantine_host": "AI_QUARANTINE",

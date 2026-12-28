@@ -55,6 +55,34 @@ var permitted = map[string]uint32{
 	"pfsense/artex_noc.php": 0444, "pfsense/artex_noc_api.php": 0444,
 	"dashboard/connected.html": 0444, "dashboard/connected.js": 0444,
 	"dashboard/connected.css": 0444, "LICENSE": 0444, "NOTICE.md": 0444,
+	"dashboard/dashboard.css":    0444,
+	"pfsense/artex_config.php":   0444,
+	"pfsense/artex.sh":           0555,
+	"pfsense/artex_ai.inc":       0444,
+	"pfsense/services_artex.php": 0444,
+	"pfsense/artex_nginx.inc":    0444,
+}
+
+// Exact installed namespace before the dedicated nginx hook. Readable for
+// upgrade/crash recovery; never a new release or healthy rollback target.
+var previousInstalledFiles = func() map[string]uint32 {
+	files := map[string]uint32{}
+	for name, mode := range permitted {
+		if name != "pfsense/artex_nginx.inc" {
+			files[name] = mode
+		}
+	}
+	return files
+}()
+
+// Only already-installed root-owned journals may use this exact older
+// namespace. New signed releases and packages must contain all permitted files.
+var legacyInstalledFiles = map[string]uint32{
+	"artexd": 0555, "pfsense/artex_pf.php": 0444,
+	"pfsense/artex_noc.inc": 0444, "pfsense/artex_noc.priv.inc": 0444,
+	"pfsense/artex_noc.php": 0444, "pfsense/artex_noc_api.php": 0444,
+	"dashboard/connected.html": 0444, "dashboard/connected.js": 0444,
+	"dashboard/connected.css": 0444, "LICENSE": 0444, "NOTICE.md": 0444,
 	"dashboard/dashboard.css":  0444,
 	"pfsense/artex_config.php": 0444,
 	"pfsense/artex.sh":         0555,

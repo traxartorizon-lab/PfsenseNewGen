@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createConnectedController, parseSnapshot, startConnectedPage } from '../dashboard/connected.js';
+import { createConnectedController, parseSnapshot, startConnectedPage, buildNOCOverview } from '../dashboard/connected.js';
 
 const at = '2026-12-08T12:00:00Z';
 function snapshot(patch = {}) {
@@ -15,6 +15,28 @@ const read = value => response({ ok: true, snapshot: value });
 const request = patch => ({ action: 'release_temporary', blockId: 'block-1', expectedRevision: 1, minutes: 15, reason: 'Tráfego verificado', ...patch });
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('NOC overview distinguishes source from destination, keeps newest evidence and never invents LAN assets', () => {
+  const base = snapshot().blocks[0];
+  const view = buildNOCOverview(parseSnapshot(snapshot({blocks:[
+    {...base,id:'new',observedAt:'2026-12-08T12:01:00Z',status:'released',originInterface:'hn0'},
+    {...base,id:'old',status:'expired'},
+    {...base,id:'destination',action:'block_destination',ip:'203.0.113.40'},
+    {...base,id:'unknown',ip:'203.0.113.11',status:'future_status'}
+  ]})));
+  assert.equal(view.sourceCount,2);assert.equal(view.origins[0].id,'new');
+  assert.equal(view.origins.some(b=>b.action==='block_destination'),false);
+  assert.equal(view.blocked,1);assert.equal(view.released,1);assert.equal(view.assets,0);
+  assert.deepEqual(view.interfaces,['hn0','wan']);
+  assert.equal(buildNOCOverview(null).origins.length,0);
+});
+
+test('network metadata stays bounded and does not imply exfiltration or endpoint compromise',()=>{
+ const sensor={state:'sensor_ready',epoch:1,lastMetadata:at,flows:[{interface:'lan',assetId:'dhcp-A',bindingId:'lease-A',natTranslation:'not_observed',flow:{id:'42',sourceIp:'192.168.10.20',destinationIp:'203.0.113.40',protocol:'TCP',observedAt:at,bytesToServer:10000,bytesToClient:100,packetsToServer:3,packetsToClient:2}}]};
+ const result=parseSnapshot(snapshot({sensor}));assert.equal(result.sensor.flows[0].nat,'not_observed');assert.equal(result.sensor.flows[0].sent,10000);
+ assert.throws(()=>parseSnapshot(snapshot({sensor:{...sensor,flows:Array(33).fill(sensor.flows[0])}})),/invalid_snapshot/);
+ assert.throws(()=>parseSnapshot(snapshot({sensor:{...sensor,flows:[{...sensor.flows[0],flow:{...sensor.flows[0].flow,bytesToServer:Number.MAX_SAFE_INTEGER+1}}]}})),/invalid_snapshot/);
+});
 
 test('snapshot rejects oversized, malformed and duplicate records while preserving unknown status as unknown', () => {
   assert.equal(parseSnapshot(snapshot()).blocks[0].status, 'blocked');
@@ -219,7 +241,9 @@ function pageFixture(payload) {
 test('dialog cancellation sends no command; hostile server text stays text and unknown status never appears blocked', async () => {
   const attack = '<img src=x onerror=alert(1)>', data = snapshot({ blocks: [{ ...snapshot().blocks[0], reason: attack },
     { ...snapshot().blocks[0], id: 'block-2', ip: '203.0.113.10', status: 'future_status' }] });
-  const { nodes, doc, calls } = pageFixture(data); await settle();
+  const { nodes, doc, calls } = pageFixture(data);
+  assert.equal(nodes.modeLabel.textContent, 'Sincronizando');
+  await settle();
   assert.equal(nodes.operatorLabel.textContent, attack);
   const rows = nodes.blocksBody.children;
   assert.equal(rows[0].children[4].children[1].textContent, attack);

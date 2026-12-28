@@ -248,17 +248,16 @@ func TestLocalChecksBothConfigurationsAndChannel(t *testing.T) {
 	}
 }
 
-func TestLocalOpenAIRequiresExplicitSelectionAndCredentials(t *testing.T) {
+func TestLocalSourceRejectsRemovedRemoteBackend(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "")
 	t.Setenv("ARTEX_LLM_MODEL", "")
 	snapshot := localSnapshot(t, time.Now())
 	var out bytes.Buffer
-	if err := runWithLoader([]string{"-local-source", "-analysis=openai"}, strings.NewReader(""), &out, func() (localinput.Snapshot, error) { return snapshot, nil }); err != nil {
-		t.Fatal(err)
+	if err := runWithLoader([]string{"-local-source", "-analysis=openai"}, strings.NewReader(""), &out, func() (localinput.Snapshot, error) { return snapshot, nil }); err == nil {
+		t.Fatal("removed provider accepted")
 	}
-	data := rows(t, &out)
-	if blocks(t, data[len(data)-1]) != 2 || !strings.Contains(out.String(), `"reason":"provider_unavailable"`) {
-		t.Fatal("provider failure lost local policy")
+	if out.Len() != 0 {
+		t.Fatal("invalid backend performed local processing")
 	}
 }
 

@@ -10,7 +10,17 @@ Para instalar/atualizar, o bootstrap usa os alvos exatos do manifesto assinado, 
 
 O mecanismo transacional grava um diário privado antes de alterar arquivos, mantém a versão anterior e recusa arquivos existentes sem procedência ou modificados pelo administrador. Em uma falha, restaura somente arquivos da integração. Uma interrupção mantém um bloqueio de inicialização até a recuperação. A sequência máxima aceita permanece salva após rollback. O instalador exige exclusão mútua com o serviço; não o interrompe à força. Configuração do firewall, firmware, repositórios e regras administrativas não são substituídos por esse mecanismo.
 
+Após instalar os 17 arquivos da revisão com hook nginx, registre a location exata da API pelo CLI próprio:
+
+```sh
+/usr/local/bin/php /usr/local/pkg/artex_nginx.inc --configure-webgui
+```
+
+O comando usa `pkg_call_plugins`/`system_webgui_start` nativos, preserva autenticação/CSRF e altera apenas o registro próprio de pacote. A location `/artex_noc_api.php` mantém JSON em erros 404/503; a configuração global de erros não muda. Confirmar o resultado por HTTPS: retorno do reload não substitui readback. `--remove-webgui` remove somente o registro exato antes de desinstalar; conflitos recusam escrita. O callback fica em arquivo novo separado, ausente e ignorado pelo pfSense após recovery para versões antigas. Namespaces históricos de 14/16 arquivos permanecem legíveis para upgrade/recovery, e são recusados como alvo de rollback operacional.
+
 `artexd --recover` recupera uma transação local interrompida; `artexd --rollback` restaura a versão anterior registrada, sem reduzir a proteção contra downgrade. Esses comandos exigem um binário local íntegro e o serviço parado. A recuperação não depende da validade temporal de uma release já instalada. A instalação de arquivos não habilita nem inicia automaticamente o analisador.
+
+O histórico do journal prova propriedade dos arquivos, não saúde operacional. O rollback recusa os runtimes conhecidos com decoder incompatível ou duplicação de prova após liberação (namespace legado de 14 arquivos e os hashes de falha registrados), antes de mutar destinos ou floor. Esses journals continuam legíveis para atualização e recuperação de transação interrompida. Retornar arquivos de uma instalação antiga em recovery não certifica seu serviço como saudável. O rollback positivo deve ser ensaiado entre duas versões corrigidas compatíveis.
 
 O pacote assinado inclui o serviço fixo `artex.sh`. `--supervise` observa coleta e efeitos, encerra o grupo do controlador em falhas e executa a expiração independente antes de reiniciar. Desabilitar a coleta mantém reconciliação e NOC; uma mudança de configuração solicita reinício para carregar o novo contexto. Os testes de processos passaram no FreeBSD; a ativação completa do serviço e a instalação em outra VM continuam pendentes. O instalador recusa alterações enquanto o supervisor estiver ativo, mesmo sem controlador naquele instante.
 

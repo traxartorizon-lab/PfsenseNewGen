@@ -10,6 +10,17 @@ import (
 	"testing"
 )
 
+func TestNativeGUIReleaseDestinations(t *testing.T) {
+	for name, want := range map[string]string{
+		"pfsense/artex_ai.inc":       "/usr/local/pkg/artex_ai.inc",
+		"pfsense/services_artex.php": "/usr/local/www/services_artex.php",
+	} {
+		if destinations[name] != want || permitted[name] != 0444 {
+			t.Fatal("incorrect_gui_release_destination", name)
+		}
+	}
+}
+
 // These tests use only a new private /root directory, never real installation
 // paths, firmware, pfSense configuration, tables or existing integration files.
 func TestNativeStorageProtection(t *testing.T) {

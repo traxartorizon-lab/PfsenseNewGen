@@ -5,11 +5,19 @@ declare(strict_types=1);
 const ARTEX_LAB_PRIVATE = '/root/artex-addon-lab';
 const ARTEX_LAB_MARKER = 'ARTEX isolated addon lab v1';
 const ARTEX_LAB_TRACKER = '1765621300';
-function labRequire(bool $ok, string $code): void { if (!$ok) { throw new RuntimeException($code); } }
-function labStat(string $path, int $mode): array {
-    clearstatcache(true, $path); $s = @lstat($path);
+const ARTEX_LAB_ARCHIVE_UUID = 'b4e470b7-351f-4f04-8d34-30264fe5ea89';
+const ARTEX_LAB_PF_ALIASES = ['AI_SUSPECT_SOURCES','AI_SUSPECT_DESTS','AI_QUARANTINE'];
+function labRequire(bool $ok, string $code): void { if (!$ok) { $GLOBALS['artexAddonLabReason'] = $code; throw new RuntimeException($code); } }
+function labValidateStat(array|false $s, int $mode): array {
     labRequire(is_array($s) && $s['uid'] === 0 && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 07777) === $mode && $s['nlink'] === 1, 'unsafe_file');
     return $s;
+}
+function labStat(string $path, int $mode): array {
+    clearstatcache(true, $path); return labValidateStat(@lstat($path), $mode);
+}
+function labConfigMode(array|false $s): int {
+    labRequire(is_array($s) && in_array($s['mode'] & 07777, [0600,0640,0644], true), 'unsafe_config_mode');
+    $mode = $s['mode'] & 07777; labValidateStat($s, $mode); return $mode;
 }
 function labParents(string $path): void {
     $current = '';
@@ -29,6 +37,11 @@ function labRead(string $path, int $mode = 0600, int $max = 10485760): string {
     $bytes = @file_get_contents($path, false, null, 0, $max + 1);
     $after = labStat($path, $mode); unset($before['atime'], $before[8], $after['atime'], $after[8]);
     labRequire(is_string($bytes) && strlen($bytes) <= $max && $before === $after, 'file_read_failed'); return $bytes;
+}
+function labReadConfig(): string {
+    $cf = realpath(g_get('cf_conf_path')); labRequire(is_string($cf), 'configuration_path_unavailable'); labParents($cf);
+    $path = $cf . '/config.xml'; clearstatcache(true, $path); $mode = labConfigMode(@lstat($path));
+    return labRead($path, $mode, 10485760);
 }
 function labWrite(string $path, string $bytes, bool $replace = false): void {
     labParents(dirname($path));
@@ -52,13 +65,24 @@ function labRule(): array {
 function labTransform(array $cfg, string $uuid, array $op, string $newHash): array {
     $ifs = $cfg['interfaces'] ?? []; $keys = array_keys($ifs); sort($keys);
     labRequire($keys === ['lan','wan'] && ($ifs['wan']['if'] ?? '') === 'hn0' && ($ifs['lan']['if'] ?? '') === 'hn1', 'two_interface_lab_required');
-    labRequire(in_array($ifs['wan']['ipaddr'] ?? '', ['', '198.51.100.130'], true) && in_array($ifs['lan']['ipaddr'] ?? '', ['192.168.1.1', '192.0.2.130'], true), 'foreign_interface_address');
-    foreach ($ifs as $if) {
-        labRequire(in_array($if['gateway'] ?? '', ['', 'none'], true) && in_array($if['gatewayv6'] ?? '', ['', 'none'], true) && in_array($if['ipaddrv6'] ?? '', ['', 'none'], true), 'external_gateway_or_ipv6');
-    }
-    labRequire(empty($cfg['gateways']['gateway_item']) && empty($cfg['staticroutes']['route']), 'external_routing_configured');
-    $marker = ['schema'=>'1', 'hostuuid'=>$uuid, 'uid'=>(string)$op['uid']];
     $prior = $cfg['installedpackages']['artexaddonlab']['config'][0] ?? null;
+    $initialDhcp = $prior === null && ($ifs['wan']['ipaddr'] ?? '') === 'dhcp';
+    labRequire((in_array($ifs['wan']['ipaddr'] ?? '', ['', '198.51.100.130'], true) || $initialDhcp) && in_array($ifs['lan']['ipaddr'] ?? '', ['192.168.1.1', '192.0.2.130'], true), 'foreign_interface_address');
+    foreach ($ifs as $name => $if) {
+        $initialDhcp6 = $name === 'wan' && $initialDhcp && ($if['ipaddrv6'] ?? '') === 'dhcp6';
+        labRequire(in_array($if['gateway'] ?? '', ['', 'none'], true) && in_array($if['gatewayv6'] ?? '', ['', 'none'], true) && (in_array($if['ipaddrv6'] ?? '', ['', 'none'], true) || $initialDhcp6), 'external_gateway_or_ipv6');
+    }
+    $gatewayItems = $cfg['gateways']['gateway_item'] ?? [];
+    if (!empty($gatewayItems)) {
+        $gateway = is_array($gatewayItems) && count($gatewayItems) === 1 ? reset($gatewayItems) : null;
+        labRequire($initialDhcp && ($ifs['wan']['ipaddrv6'] ?? '') === 'dhcp6' && is_array($gateway) &&
+            ($gateway['name'] ?? '') === 'WAN_DHCP6' && ($gateway['interface'] ?? '') === 'wan' &&
+            ($gateway['gateway'] ?? null) === '' && ($gateway['ipprotocol'] ?? '') === 'inet6', 'external_routing_configured');
+        unset($cfg['gateways']['gateway_item']);
+        foreach (['defaultgw4','defaultgw6'] as $label) { if (($cfg['gateways'][$label] ?? '') === 'WAN_DHCP6') { unset($cfg['gateways'][$label]); } }
+    }
+    labRequire(empty($cfg['staticroutes']['route']), 'external_routing_configured');
+    $marker = ['schema'=>'1', 'hostuuid'=>$uuid, 'uid'=>(string)$op['uid']];
     labRequire($prior === null || $prior === $marker, 'lab_marker_collision');
     $users = $cfg['system']['user'] ?? []; $found = null;
     foreach ($users as $i => $user) {
@@ -85,7 +109,7 @@ function labTransform(array $cfg, string $uuid, array $op, string $newHash): arr
         }
     }
     labRequire(($prior !== null) === ($owned === 1), 'lab_rule_missing');
-    if ($owned === 0) { array_unshift($rules, labRule()); }
+    if ($owned === 0) { $rules[] = labRule(); }
     foreach (['wan'=>['198.51.100.130','hn0'], 'lan'=>['192.0.2.130','hn1']] as $name => [$ip,$device]) {
         $cfg['interfaces'][$name]['ipaddr'] = $ip; $cfg['interfaces'][$name]['subnet'] = '30'; $cfg['interfaces'][$name]['enable'] = '';
         foreach (['disabled','gateway','gatewayv6','ipaddrv6','subnetv6'] as $key) { unset($cfg['interfaces'][$name][$key]); }
@@ -131,14 +155,110 @@ function labMigration(string $uuid): int {
         $record['complete'] = true; labWrite($journal, json_encode($record, JSON_THROW_ON_ERROR), true); return $removed;
     } finally { if (is_resource($h)) { flock($h, LOCK_UN); fclose($h); } }
 }
+function labArchiveState(string $bytes): string {
+    labRequire(strlen($bytes) > 0 && strlen($bytes) <= 1048576, 'archive_state_size');
+    try { $state = json_decode($bytes, true, 32, JSON_THROW_ON_ERROR); }
+    catch (JsonException $e) { labRequire(false, 'archive_state_json'); }
+    labRequire(is_array($state) && ($state['version'] ?? null) === 1 && ($state['mode'] ?? '') === 'synthetic_lab', 'archive_state_provenance');
+    return hash('sha256', $bytes);
+}
+function labArchiveRecord(string $uuid, string $sha, int $bytes, string $phase): array {
+    labRequire($uuid === ARTEX_LAB_ARCHIVE_UUID && preg_match('/^[a-f0-9]{64}$/D', $sha) === 1 && $bytes > 0 && $bytes <= 1048576 && in_array($phase, ['prepared','complete'], true), 'archive_receipt_invalid');
+    return ['schemaVersion'=>1, 'hostuuid'=>$uuid, 'mode'=>'synthetic_lab', 'source'=>'noc-defense-state.json',
+        'archive'=>'noc-defense-state.synthetic_lab.json', 'sha256'=>$sha, 'bytes'=>$bytes, 'phase'=>$phase];
+}
+function labArchiveValidateReceipt(array $record, string $uuid, string $sha, int $bytes): void {
+    labRequire($record === labArchiveRecord($uuid, $sha, $bytes, (string)($record['phase'] ?? '')), 'archive_receipt_conflict');
+}
+function labArchiveBaseline(string $table): void {
+    $addresses = preg_split('/\s+/', trim($table), -1, PREG_SPLIT_NO_EMPTY); sort($addresses, SORT_STRING);
+    labRequire($addresses === ['100::dead:beef','127.0.0.2'], 'archive_pf_effects_present');
+}
+function labExistingLock(string $path) {
+    labParents(dirname($path)); $before = labStat($path, 0600); $h = @fopen($path, 'r+b');
+    try {
+        labRequire(is_resource($h), 'archive_lock_open'); $opened = fstat($h);
+        labRequire($opened['dev'] === $before['dev'] && $opened['ino'] === $before['ino'] && flock($h, LOCK_EX | LOCK_NB), 'archive_service_or_store_busy');
+        $after = labStat($path, 0600); labRequire($after['dev'] === $opened['dev'] && $after['ino'] === $opened['ino'], 'archive_lock_replaced'); return $h;
+    } catch (Throwable $e) { if (is_resource($h)) { fclose($h); } throw $e; }
+}
+function labArchiveTool(string $path): void {
+    labParents(dirname($path)); clearstatcache(true, $path); $s = @lstat($path);
+    labRequire(is_array($s) && $s['uid'] === 0 && ($s['mode'] & 0170000) === 0100000 && ($s['mode'] & 07022) === 0 && $s['nlink'] === 1, 'archive_untrusted_tool');
+}
+function labArchiveCommand(string $operation): string {
+    $commands = ['expire'=>['/usr/local/sbin/artexd','--expire-once'], 'verify'=>['/usr/local/bin/php','/usr/local/pkg/artex_pf.php']];
+    foreach (ARTEX_LAB_PF_ALIASES as $alias) { $commands[$alias] = ['/sbin/pfctl','-t',$alias,'-T','show']; }
+    labRequire(isset($commands[$operation]), 'archive_command_refused'); labArchiveTool($commands[$operation][0]);
+    if ($operation === 'verify') { labArchiveTool('/usr/local/pkg/artex_pf.php'); }
+    $process = proc_open($commands[$operation], [['pipe','r'],['pipe','w'],['pipe','w']], $pipes, '/', ['PATH'=>'/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin','LC_ALL'=>'C','GOMEMLIMIT'=>'96MiB']);
+    labRequire(is_resource($process), 'archive_command_start'); $out = ''; $err = ''; $exit = -1;
+    try {
+        if ($operation === 'verify') { labRequire(fwrite($pipes[0], '{"operation":"verify"}') === 22, 'archive_command_input'); }
+        fclose($pipes[0]); stream_set_blocking($pipes[1], false); stream_set_blocking($pipes[2], false); $deadline = microtime(true) + 25;
+        do {
+            $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]);
+            labRequire(strlen($out) <= 8192 && strlen($err) <= 8192 && microtime(true) < $deadline, 'archive_command_limit');
+            $status = proc_get_status($process); if (!$status['running']) { $exit = $status['exitcode']; break; } usleep(20000);
+        } while (true);
+        $out .= stream_get_contents($pipes[1]); $err .= stream_get_contents($pipes[2]);
+        labRequire($exit === 0 && strlen($out) <= 8192 && strlen($err) <= 8192, 'archive_command_failed'); return $out;
+    } finally {
+        $status = proc_get_status($process); if ($status['running']) { proc_terminate($process, 9); }
+        foreach ($pipes as $pipe) { if (is_resource($pipe)) { fclose($pipe); } } proc_close($process);
+    }
+}
+function labArchiveSyncDirectory(string $path): void {
+    $h = @fopen($path, 'r'); try { labRequire(is_resource($h) && fsync($h), 'archive_directory_sync'); } finally { if (is_resource($h)) { fclose($h); } }
+}
+function labArchiveSynthetic(string $uuid): array {
+    labRequire($uuid === ARTEX_LAB_ARCHIVE_UUID, 'archive_lab_uuid_required');
+    $dir = '/usr/local/share/pfsense-ligth-lab'; labParents($dir); $supervisor = labExistingLock($dir . '/.supervisor.lock'); $noc = null;
+    $source = $dir . '/noc-defense-state.json'; $archiveDir = $dir . '/addon-lab-synthetic-archive';
+    $archive = $archiveDir . '/noc-defense-state.synthetic_lab.json'; $receipt = $archiveDir . '/receipt.json'; $record = null;
+    try {
+        if (file_exists($archiveDir) || is_link($archiveDir)) {
+            labPrivateDir($archiveDir); $record = labJson($receipt);
+            if (file_exists($archive) || is_link($archive)) {
+                labRequire(!file_exists($source) && !is_link($source), 'archive_target_collision');
+                $noc = labExistingLock($dir . '/.noc.lock'); labRequire(!file_exists($source) && !is_link($source), 'archive_source_reappeared');
+                $bytes = labRead($archive, 0600, 1048576); $sha = labArchiveState($bytes);
+                labArchiveValidateReceipt($record, $uuid, $sha, strlen($bytes));
+                if ($record['phase'] === 'prepared') { $record['phase'] = 'complete'; labWrite($receipt, json_encode($record, JSON_THROW_ON_ERROR), true); labArchiveSyncDirectory($archiveDir); }
+                return ['ok'=>true, 'archived'=>true, 'alreadyArchived'=>true, 'receiptPath'=>$receipt, 'sha256'=>$sha, 'rebootRequired'=>false];
+            }
+            labRequire(($record['phase'] ?? '') === 'prepared', 'archive_receipt_without_archive');
+        }
+        $before = labStat($source, 0600); $bytes = labRead($source, 0600, 1048576); $sha = labArchiveState($bytes);
+        if ($record !== null) { labArchiveValidateReceipt($record, $uuid, $sha, strlen($bytes)); }
+        labArchiveSyncDirectory($dir);
+        labRequire(trim(labArchiveCommand('expire')) === 'owned_effects_expired; analysis_not_started; new_blocks_not_admitted', 'archive_expiry_unverified');
+        $noc = labExistingLock($dir . '/.noc.lock'); $after = labStat($source, 0600); $current = labRead($source, 0600, 1048576);
+        labRequire($before['dev'] === $after['dev'] && $before['ino'] === $after['ino'] && hash_equals($sha, labArchiveState($current)), 'archive_state_changed');
+        $verified = json_decode(labArchiveCommand('verify'), true, 8, JSON_THROW_ON_ERROR);
+        labRequire($verified === ['ok'=>true,'kernelVerified'=>true,'aliases'=>3,'mode'=>'defense'], 'archive_pf_verify_failed');
+        foreach (ARTEX_LAB_PF_ALIASES as $alias) { labArchiveBaseline(labArchiveCommand($alias)); }
+        if ($record === null) {
+            labRequire(!file_exists($archiveDir) && !is_link($archiveDir), 'archive_directory_collision'); labPrivateDir($archiveDir);
+            $record = labArchiveRecord($uuid, $sha, strlen($current), 'prepared'); labWrite($receipt, json_encode($record, JSON_THROW_ON_ERROR)); labArchiveSyncDirectory($archiveDir); labArchiveSyncDirectory($dir);
+        }
+        labRequire(!file_exists($archive) && !is_link($archive) && hash_equals($sha, hash('sha256', labRead($source, 0600, 1048576))), 'archive_target_or_source_changed');
+        labRequire(stat($dir)['dev'] === stat($archiveDir)['dev'] && rename($source, $archive), 'archive_rename_failed');
+        labArchiveSyncDirectory($archiveDir); labArchiveSyncDirectory($dir);
+        labRequire(hash_equals($sha, hash('sha256', labRead($archive, 0600, 1048576))) && !file_exists($source) && !is_link($source), 'archive_readback_failed');
+        $record['phase'] = 'complete'; labWrite($receipt, json_encode($record, JSON_THROW_ON_ERROR), true); labArchiveSyncDirectory($archiveDir);
+        return ['ok'=>true, 'archived'=>true, 'alreadyArchived'=>false, 'receiptPath'=>$receipt, 'sha256'=>$sha, 'rebootRequired'=>false];
+    } finally { if (is_resource($noc)) { fclose($noc); } fclose($supervisor); }
+}
 // Including this file exposes pure validation functions, never native actions.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) { return; }
-ini_set('display_errors', '0'); ini_set('log_errors', '0'); umask(0077); ob_start(); $done = false;
+ini_set('display_errors', '0'); ini_set('log_errors', '0'); umask(0077); ob_start(); $done = false; $GLOBALS['artexAddonLabReason'] = 'native_error';
 register_shutdown_function(static function () use (&$done): void { if (!$done) { while (ob_get_level() > 0) { ob_end_clean(); } echo "{\"ok\":false,\"error\":\"lab_preparation_failed\"}\n"; } });
 try {
     labRequire(PHP_SAPI === 'cli' && function_exists('posix_geteuid') && posix_geteuid() === 0 && $argc === 3, 'root_cli_and_uuid_required');
     [$script,$action,$uuid] = $argv;
-    labRequire(in_array($action, ['--configure','--migrate-files'], true) && preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/D', $uuid) === 1, 'invalid_action_or_uuid');
+    labRequire(in_array($action, ['--configure','--migrate-files','--archive-synthetic-state'], true) && preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/D', $uuid) === 1, 'invalid_action_or_uuid');
+    if ($action === '--archive-synthetic-state') { labRequire($uuid === ARTEX_LAB_ARCHIVE_UUID, 'archive_lab_uuid_required'); }
     labRequire(PHP_OS_FAMILY === 'BSD' && php_uname('m') === 'amd64' && trim(file_get_contents('/etc/platform')) === 'pfSense' && in_array(trim(file_get_contents('/etc/version')), ['2.9.2','2.9.2-RELEASE'], true), 'ce292_amd64_required');
     require_once('/etc/inc/util.inc');
     labRequire(function_exists('get_single_sysctl') && get_single_sysctl('kern.hostuuid') === $uuid, 'hostuuid_mismatch');
@@ -146,12 +266,13 @@ try {
     labPrivateDir(ARTEX_LAB_PRIVATE); $ownLock = ARTEX_LAB_PRIVATE . '/.prepare.lock';
     if (file_exists($ownLock) || is_link($ownLock)) { labStat($ownLock, 0600); }
     $own = fopen($ownLock, 'c'); labRequire(is_resource($own) && flock($own, LOCK_EX | LOCK_NB), 'lab_preparation_busy'); labStat($ownLock, 0600);
-    if ($action === '--migrate-files') { $result = ['ok'=>true, 'removedFiles'=>labMigration($uuid), 'rebootRequired'=>false]; }
+    if ($action === '--archive-synthetic-state') { $result = labArchiveSynthetic($uuid); }
+    elseif ($action === '--migrate-files') { $result = ['ok'=>true, 'removedFiles'=>labMigration($uuid), 'rebootRequired'=>false]; }
     else {
         $native = lock('config', LOCK_EX | LOCK_NB); labRequire(is_resource($native), 'native_config_busy');
         try {
             $cf = realpath(g_get('cf_conf_path')); labRequire(is_string($cf), 'configuration_path_unavailable');
-            $bytes = labRead($cf . '/config.xml'); $config = parse_xml_config($cf . '/config.xml', [g_get('xml_rootobj')]); labRequire(is_array($config), 'invalid_native_configuration');
+            $bytes = labReadConfig(); $config = parse_xml_config($cf . '/config.xml', [g_get('xml_rootobj')]); labRequire(is_array($config), 'invalid_native_configuration');
             $credential = ARTEX_LAB_PRIVATE . '/operator.json'; $originalSha = hash('sha256', $bytes);
             if (file_exists($credential) || is_link($credential)) { $op = labJson($credential); }
             else {
@@ -171,10 +292,10 @@ try {
                 $backup = ARTEX_LAB_PRIVATE . '/config-before-' . $originalSha . '.xml';
                 if (!file_exists($backup) && !is_link($backup)) { labWrite($backup, $bytes); } else { labRequire(hash_equals($originalSha, hash('sha256', labRead($backup))), 'config_backup_changed'); }
                 if (!file_exists($credential)) { labWrite($credential, json_encode($op, JSON_THROW_ON_ERROR)); }
-                labRequire(hash_equals($originalSha, hash('sha256', labRead($cf . '/config.xml'))), 'configuration_changed_before_write');
+                labRequire(hash_equals($originalSha, hash('sha256', labReadConfig())), 'configuration_changed_before_write');
                 unlock($native); $native = null;
                 // Native API acquires its own config lock; no second outer flock.
-                labRequire(hash_equals($originalSha, hash('sha256', labRead($cf . '/config.xml'))), 'configuration_changed_before_write');
+                labRequire(hash_equals($originalSha, hash('sha256', labReadConfig())), 'configuration_changed_before_write');
                 $config = $next; $written = write_config(ARTEX_LAB_MARKER . ' -NoReMoTeBaCkUp', false, true);
                 labRequire($written !== false && $written !== -1, 'native_config_write_failed');
                 $native = lock('config', LOCK_EX | LOCK_NB); labRequire(is_resource($native), 'native_config_readback_busy');
@@ -185,4 +306,8 @@ try {
         } finally { if (is_resource($native)) { unlock($native); } }
     }
     while (ob_get_level() > 0) { ob_end_clean(); } $done = true; echo json_encode($result, JSON_THROW_ON_ERROR) . "\n";
-} catch (Throwable $e) { while (ob_get_level() > 0) { ob_end_clean(); } $done = true; echo "{\"ok\":false,\"error\":\"lab_preparation_refused\"}\n"; exit(1); }
+} catch (Throwable $e) {
+    while (ob_get_level() > 0) { ob_end_clean(); } $done = true;
+    echo json_encode(['ok'=>false, 'error'=>'lab_preparation_refused', 'reason'=>$GLOBALS['artexAddonLabReason'],
+        'exceptionType'=>get_class($e), 'file'=>basename($e->getFile()), 'line'=>$e->getLine()], JSON_THROW_ON_ERROR) . "\n"; exit(1);
+}

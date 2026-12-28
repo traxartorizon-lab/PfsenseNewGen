@@ -74,9 +74,9 @@ func runWithLoader(args []string, in io.Reader, out io.Writer, load func() (loca
 	lab := flags.Bool("lab-envelopes", false, "Explicit synthetic envelopes with LAB identities")
 	retime := flags.Bool("lab-retime", false, "Explicitly retime synthetic LAB observations")
 	local := flags.Bool("local-source", false, "Use the fixed, verified local UNIX source configuration")
-	backend := flags.String("analysis", "none", "none, fixture or explicit openai")
+	backend := flags.String("analysis", "none", "none or offline fixture")
 	compact := flags.Bool("compact", false, "Emit only the final simulation summary")
-	if flags.Parse(args) != nil || flags.NArg() != 0 || (*retime && !*lab) || (*backend != "none" && *backend != "fixture" && *backend != "openai") {
+	if flags.Parse(args) != nil || flags.NArg() != 0 || (*retime && !*lab) || (*backend != "none" && *backend != "fixture") {
 		return errors.New("invalid_arguments")
 	}
 	if *local {
@@ -277,7 +277,7 @@ func runWithLoader(args []string, in io.Reader, out io.Writer, load func() (loca
 				payload, _ := json.Marshal(d)
 				provider = fixtureProvider{string(payload)}
 			} else {
-				provider, err = analysis.NewOpenAIProvider(os.Getenv("ARTEX_LLM_MODEL"), os.Getenv("OPENAI_API_KEY"))
+				err = analysis.ErrProviderUnavailable
 			}
 			if err == nil {
 				decision, callErr := analysis.NewAnalyzer(provider).Analyze(context.Background(), packet)

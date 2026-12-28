@@ -6,11 +6,13 @@ package noc
 
 import (
 	"errors"
+	analysis "github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/sensor"
 )
 
 const (
@@ -82,27 +84,28 @@ type Observation struct {
 // Block is the durable record passed to the constrained backend. Policy retains
 // evidence and state-invalidation details; Revision is the operator revision.
 type Block struct {
-	ID              string       `json:"id"`
-	Revision        uint64       `json:"revision"`
-	Action          string       `json:"action"`
-	Alias           string       `json:"alias"`
-	IP              string       `json:"ip"`
-	Interface       string       `json:"interface"`
-	OriginInterface string       `json:"originInterface,omitempty"`
-	Risk            string       `json:"risk"`
-	ObservedAt      time.Time    `json:"observedAt"`
-	ExpiresAt       time.Time    `json:"expiresAt"`
-	Status          string       `json:"status"`
-	Reason          string       `json:"reason"`
-	Policy          policy.Block `json:"policy"`
-	SourceRevision  uint64       `json:"sourceRevision"`
-	Desired         bool         `json:"desired"`
-	LastApplied     bool         `json:"lastApplied"`
-	Confirmed       bool         `json:"confirmed"`
-	ReleasedUntil   time.Time    `json:"releasedUntil"`
-	AssetID         string       `json:"assetId"`
-	BindingID       string       `json:"bindingId"`
-	Generation      uint64       `json:"generation"`
+	BindingInvalidated bool         `json:"bindingInvalidated,omitempty"`
+	ID                 string       `json:"id"`
+	Revision           uint64       `json:"revision"`
+	Action             string       `json:"action"`
+	Alias              string       `json:"alias"`
+	IP                 string       `json:"ip"`
+	Interface          string       `json:"interface"`
+	OriginInterface    string       `json:"originInterface,omitempty"`
+	Risk               string       `json:"risk"`
+	ObservedAt         time.Time    `json:"observedAt"`
+	ExpiresAt          time.Time    `json:"expiresAt"`
+	Status             string       `json:"status"`
+	Reason             string       `json:"reason"`
+	Policy             policy.Block `json:"policy"`
+	SourceRevision     uint64       `json:"sourceRevision"`
+	Desired            bool         `json:"desired"`
+	LastApplied        bool         `json:"lastApplied"`
+	Confirmed          bool         `json:"confirmed"`
+	ReleasedUntil      time.Time    `json:"releasedUntil"`
+	AssetID            string       `json:"assetId"`
+	BindingID          string       `json:"bindingId"`
+	Generation         uint64       `json:"generation"`
 }
 
 type Exception struct {
@@ -168,17 +171,30 @@ type SnapshotBlock struct {
 	ExpiresAt       time.Time `json:"expiresAt"`
 	Status          string    `json:"status"`
 	Reason          string    `json:"reason"`
+	EvidenceID      string    `json:"evidenceId"`
+	AssetID         string    `json:"assetId"`
+	BindingID       string    `json:"bindingId"`
+	Generation      uint64    `json:"generation"`
+	DecisionSource  string    `json:"decisionSource"`
 }
 
 type Snapshot struct {
-	Mode        string          `json:"mode"`
-	Sequence    uint64          `json:"sequence"`
-	GeneratedAt time.Time       `json:"generatedAt"`
-	Healthy     bool            `json:"healthy"`
-	Blocks      []SnapshotBlock `json:"blocks"`
-	Exceptions  []Exception     `json:"exceptions"`
-	Audit       []Audit         `json:"audit"`
-	Notices     []string        `json:"notices"`
+	Sensor      *SensorSnapshot         `json:"sensor,omitempty"`
+	Mode        string                  `json:"mode"`
+	Sequence    uint64                  `json:"sequence"`
+	GeneratedAt time.Time               `json:"generatedAt"`
+	Healthy     bool                    `json:"healthy"`
+	Blocks      []SnapshotBlock         `json:"blocks"`
+	Exceptions  []Exception             `json:"exceptions"`
+	Audit       []Audit                 `json:"audit"`
+	Notices     []string                `json:"notices"`
+	Usage       *analysis.UsageSnapshot `json:"usage,omitempty"`
+}
+type SensorSnapshot struct {
+	State        string            `json:"state"`
+	Epoch        uint64            `json:"epoch"`
+	LastMetadata *time.Time        `json:"lastMetadata,omitempty"`
+	Flows        []sensor.FlowView `json:"flows"`
 }
 
 type Controller struct {
@@ -191,4 +207,7 @@ type Controller struct {
 	mode                string
 	collectorReady      atomic.Bool
 	collectorOverloaded atomic.Bool
+	analysisState       atomic.Value
+	usage               atomic.Value
+	sensorState         atomic.Value
 }

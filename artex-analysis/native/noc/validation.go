@@ -178,6 +178,9 @@ func validateState(s State) error {
 	}
 	blocks := map[string]Block{}
 	for _, b := range s.Blocks {
+		if b.BindingInvalidated && b.Action != "quarantine_host" {
+			return ErrState
+		}
 		if s.Mode == "defense" && b.Interface != "global" {
 			return ErrState
 		}

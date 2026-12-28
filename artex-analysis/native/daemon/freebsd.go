@@ -84,7 +84,10 @@ func platformRun(check bool) error {
 		return err
 	}
 	if check {
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "configuration_verified", "mode": cfg.Mode, "enabled": cfg.Enabled, "profile": cfg.Profile, "analyzer": "artex_statistical", "externalAI": false, "firewallModified": false, "trustedLogProducer": behavior.NativeProducerSecure()})
+		if json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "configuration_verified", "mode": cfg.Mode, "enabled": cfg.Enabled, "profile": cfg.Profile, "detector": "local_rules", "externalAI": false, "firewallModified": false, "trustedLogProducer": behavior.NativeProducerSecure()}) != nil {
+			return ErrRuntime
+		}
+		return nil
 	}
 	return serve(cfg, progress)
 }

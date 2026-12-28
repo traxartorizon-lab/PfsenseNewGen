@@ -19,7 +19,11 @@ var timeType = reflect.TypeOf(time.Time{})
 // Validate rejects duplicates, invalid UTF-8, trailing values and excessive
 // nesting before a typed decoder can overwrite or allocate a full object graph.
 func Validate(data []byte, max int) error {
-	if max <= 0 || max > 1048576 || len(data) == 0 || len(data) > max || !utf8.Valid(data) {
+	return validate(data, max, 1048576)
+}
+
+func validate(data []byte, max, ceiling int) error {
+	if max <= 0 || max > ceiling || len(data) == 0 || len(data) > max || !utf8.Valid(data) {
 		return ErrInvalid
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -83,7 +87,22 @@ func Validate(data []byte, max int) error {
 // case aliases of fields consumed by the typed schema. RawMessage is validated
 // as JSON here; its semantic interpretation belongs to the caller.
 func Decode(data []byte, target any, max int, allowUnknown bool) error {
-	if Validate(data, max) != nil {
+	return decode(data, target, max, allowUnknown, false)
+}
+
+// DecodePrivateState is only for an already authenticated, bounded private
+// journal. Go's state encoding includes nullable image pointers and base64
+// byte slices. Protocol/API inputs retain Decode's 1 MiB ceiling and shape.
+func DecodePrivateState(data []byte, target any, max int) error {
+	return decode(data, target, max, false, true)
+}
+
+func decode(data []byte, target any, max int, allowUnknown, privateState bool) error {
+	ceiling := 1048576
+	if privateState {
+		ceiling = 192 * 1024 * 1024
+	}
+	if validate(data, max, ceiling) != nil {
 		return ErrInvalid
 	}
 	typ := reflect.TypeOf(target)
@@ -96,7 +115,7 @@ func Decode(data []byte, target any, max int, allowUnknown bool) error {
 	if d.Decode(&value) != nil {
 		return ErrInvalid
 	}
-	if shape(value, typ.Elem(), allowUnknown, 0) != nil {
+	if shape(value, typ.Elem(), allowUnknown, privateState, 0) != nil {
 		return ErrInvalid
 	}
 	d = json.NewDecoder(bytes.NewReader(data))
@@ -112,7 +131,7 @@ func Decode(data []byte, target any, max int, allowUnknown bool) error {
 	return nil
 }
 
-func shape(value any, typ reflect.Type, allowUnknown bool, depth int) error {
+func shape(value any, typ reflect.Type, allowUnknown, privateState bool, depth int) error {
 	if depth > 16 {
 		return ErrInvalid
 	}
@@ -120,6 +139,9 @@ func shape(value any, typ reflect.Type, allowUnknown bool, depth int) error {
 		return nil
 	}
 	for typ.Kind() == reflect.Pointer {
+		if privateState && value == nil {
+			return nil
+		}
 		typ = typ.Elem()
 		if typ == rawType {
 			return nil
@@ -166,7 +188,7 @@ func shape(value any, typ reflect.Type, allowUnknown bool, depth int) error {
 				}
 				continue
 			}
-			if shape(v, field, allowUnknown, depth+1) != nil {
+			if shape(v, field, allowUnknown, privateState, depth+1) != nil {
 				return ErrInvalid
 			}
 		}
@@ -176,17 +198,23 @@ func shape(value any, typ reflect.Type, allowUnknown bool, depth int) error {
 			return ErrInvalid
 		}
 		for _, v := range object {
-			if shape(v, typ.Elem(), allowUnknown, depth+1) != nil {
+			if shape(v, typ.Elem(), allowUnknown, privateState, depth+1) != nil {
 				return ErrInvalid
 			}
 		}
 	case reflect.Slice:
+		if privateState && typ.Elem().Kind() == reflect.Uint8 {
+			if _, ok := value.(string); !ok {
+				return ErrInvalid
+			}
+			return nil // The typed decoder verifies base64 before returning.
+		}
 		array, ok := value.([]any)
 		if !ok {
 			return ErrInvalid
 		}
 		for _, v := range array {
-			if shape(v, typ.Elem(), allowUnknown, depth+1) != nil {
+			if shape(v, typ.Elem(), allowUnknown, privateState, depth+1) != nil {
 				return ErrInvalid
 			}
 		}

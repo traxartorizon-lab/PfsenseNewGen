@@ -12,6 +12,7 @@ if (!in_array($labAddress, ['192.168.1.1', '192.0.2.130'], true) || config_get_p
     throw new RuntimeException('fixed_https_lab_required');
 }
 $checks = 0;
+$blockReleaseVerified = false;
 function verify(bool $ok, string $stage): void {
     global $checks;
     if (!$ok) { throw new RuntimeException($stage); }
@@ -49,7 +50,7 @@ function request(CurlHandle $c, string $path, ?array $form = null): array {
     if ($form !== null) { curl_setopt($c, CURLOPT_POSTFIELDS, http_build_query($form)); }
     $body = curl_exec($c);
     if ($body === false || strlen($body) > 1048576) { throw new RuntimeException('native_https_transport'); }
-    return [(int) curl_getinfo($c, CURLINFO_RESPONSE_CODE), $body];
+    return [(int) curl_getinfo($c, CURLINFO_RESPONSE_CODE), $body, (string)curl_getinfo($c,CURLINFO_CONTENT_TYPE)];
 }
 function csrf(string $html, bool $meta = false): string {
     $name = $meta ? 'artex-csrf' : '__csrf_magic';
@@ -68,14 +69,15 @@ function csrf(string $html, bool $meta = false): string {
     return html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 function decoded(array $response): array {
-    $value = json_decode($response[1], true, 64, JSON_THROW_ON_ERROR);
+    try{$value = json_decode($response[1], true, 64, JSON_THROW_ON_ERROR);}
+    catch(JsonException $e){$type=preg_replace('/[^A-Za-z0-9_.;=\/-]/','_',substr($response[2]??'',0,80));throw new RuntimeException('non_json_http_'.$response[0].'_type_'.$type.'_bytes_'.strlen($response[1]).'_login_'.(str_contains($response[1],'usernamefld')?'yes':'no').'_nginx_'.(str_contains(strtolower($response[1]),'nginx')?'yes':'no').'_csrf_'.(str_contains($response[1],'CSRF check failed')?'yes':'no'));}
     verify(is_array($value), 'json_response_required');
     return $value;
 }
-function login(string $username, string $password): CurlHandle {
+function login(string $username, string $password, string $entry = '/index.php'): CurlHandle {
     $c = client();
-    $get = request($c, '/index.php');
-    $result = request($c, '/index.php', ['__csrf_magic' => csrf($get[1]), 'usernamefld' => $username, 'passwordfld' => $password, 'login' => 'Sign In']);
+    $get = request($c, $entry);
+    $result = request($c, $entry, ['__csrf_magic' => csrf($get[1]), 'usernamefld' => $username, 'passwordfld' => $password, 'login' => 'Sign In']);
     verify(in_array($result[0], [200, 302], true), 'native_login_status');
     return $c;
 }
@@ -104,7 +106,7 @@ try {
     verify(write_config('ARTEX isolated native authentication test: temporary users') !== false, 'native_user_config_write');
     $anonymous = client(); $handles[] = $anonymous;
     verify(request($anonymous, '/artex_noc_api.php')[0] === 401, 'anonymous_api_denied');
-    foreach ($credentials as $role => [$name, $password]) { $handles[$role] = login($name, $password); }
+    foreach ($credentials as $role => [$name, $password]) { $handles[$role] = login($name, $password, $role === 'writer' ? '/artex_noc.php' : '/index.php'); }
     verify(request($handles['denied'], '/artex_noc_api.php')[0] === 403, 'unprivileged_api_denied');
     $readerPage = request($handles['reader'], '/artex_noc.php');
     verify($readerPage[0] === 200, 'reader_page_' . $readerPage[0]);
@@ -123,7 +125,11 @@ try {
     verify(str_contains($writerPage[1], 'name="artex-can-write" content="true"'), 'dedicated_writer_controls_enabled');
     $token = csrf($writerPage[1], true);
     $snapshot = decoded(request($handles['writer'], '/artex_noc_api.php'))['snapshot'];
-    $block = $snapshot['blocks'][0];
+    // Expired historical entries cannot be released; choose only actionable blocks.
+    $snapshot['blocks'] = array_values(array_filter($snapshot['blocks'], static fn(array $b): bool => ($b['status'] ?? '') === 'blocked'));
+    // A missing target must still satisfy the real 64-hex BlockID contract;
+    // otherwise this probes invalid_command rather than not_found.
+    $block = $snapshot['blocks'][0] ?? ['id' => hash('sha256', $prefix . '-absent'), 'revision' => 1];
     $command = ['action' => 'release_temporary', 'blockId' => $block['id'], 'expectedRevision' => $block['revision'], 'minutes' => 15, 'reason' => 'Native authorized integration test', 'requestId' => $prefix . '-release'];
     $payload = json_encode($command, JSON_THROW_ON_ERROR);
     foreach (['readonlywriter', 'readonlyadmin'] as $role) {
@@ -135,8 +141,15 @@ try {
     verify(in_array(request($handles['writer'], '/artex_noc_api.php', ['payload' => $payload])[0], [400, 403], true), 'missing_csrf_denied');
     verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => 'invalid-token', 'payload' => $payload])[0] === 403, 'invalid_csrf_denied');
     $valid = request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload]);
-    verify($valid[0] === 200 && decoded($valid)['ok'] === true, 'native_dedicated_writer_release');
-    verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload])[0] === 409, 'native_replay_denied');
+    if (count($snapshot['blocks']) > 0) {
+        verify($valid[0] === 200 && decoded($valid)['ok'] === true, 'native_dedicated_writer_release');
+        verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => $payload])[0] === 409, 'native_replay_denied');
+        $blockReleaseVerified = true;
+    } else {
+        $negative = decoded($valid);
+        $safeError=is_string($negative['error']??null) && preg_match('/^[a-z_]{1,40}$/D',$negative['error']) ? $negative['error'] : 'none';
+        verify($valid[0] === 404 && $safeError === 'not_found', 'native_writer_missing_target_'.$valid[0].'_'.$safeError);
+    }
     verify(request($handles['writer'], '/artex_noc_api.php?action=release_temporary')[0] === 400, 'get_mutation_denied');
     verify(request($handles['writer'], '/artex_noc_api.php', ['__csrf_magic' => $token, 'payload' => '{"action":"snapshot","action":"snapshot"}'])[0] === 400, 'duplicate_command_denied');
     $logout = request($handles['reader'], '/index.php', ['__csrf_magic' => $readerToken, 'logout' => 'true']);
@@ -160,5 +173,5 @@ finally {
         }
     }
 }
-echo json_encode(['status' => $failure === null ? 'passed' : 'failed', 'stage' => $failure, 'checks' => $checks, 'nativeHTTPS' => true, 'certificatePinned' => true, 'sessionForged' => false, 'temporaryUsersRemoved' => $cleanupVerified], JSON_THROW_ON_ERROR) . "\n";
+echo json_encode(['status' => $failure === null ? 'passed' : 'failed', 'stage' => $failure, 'checks' => $checks, 'nativeHTTPS' => true, 'certificatePinned' => true, 'sessionForged' => false, 'temporaryUsersRemoved' => $cleanupVerified, 'blockReleaseVerified' => $blockReleaseVerified, 'syntheticEventsCreated' => false], JSON_THROW_ON_ERROR) . "\n";
 exit($failure === null ? 0 : 1);

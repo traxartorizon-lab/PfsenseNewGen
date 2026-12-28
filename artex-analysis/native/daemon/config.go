@@ -5,18 +5,21 @@ import (
 	"errors"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/safejson"
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/sensor"
 	"regexp"
 )
 
 var ErrRuntime = errors.New("native_runtime_unavailable")
 
 type Config struct {
-	SchemaVersion int               `json:"schemaVersion"`
-	Mode          string            `json:"mode"`
-	Enabled       bool              `json:"enabled"`
-	Profile       string            `json:"profile"`
-	WANMap        map[string]string `json:"wanMap"`
-	Policy        policy.Config     `json:"policy"`
+	SchemaVersion  int               `json:"schemaVersion"`
+	Mode           string            `json:"mode"`
+	Enabled        bool              `json:"enabled"`
+	Profile        string            `json:"profile"`
+	WANMap         map[string]string `json:"wanMap"`
+	InterfaceMap   map[string]string `json:"interfaceMap,omitempty"`
+	SensorProfiles []sensor.Profile  `json:"sensorProfiles,omitempty"`
+	Policy         policy.Config     `json:"policy"`
 }
 
 func ParseConfig(data []byte) (Config, error) {
@@ -31,6 +34,21 @@ func ParseConfig(data []byte) (Config, error) {
 		found := false
 		for _, name := range cfg.Policy.WANInterfaces {
 			found = found || name == logical
+		}
+		if !found {
+			return Config{}, ErrRuntime
+		}
+	}
+	if len(cfg.InterfaceMap) > 64 || len(cfg.SensorProfiles) > 16 {
+		return Config{}, ErrRuntime
+	}
+	for real, logical := range cfg.InterfaceMap {
+		if !regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.]{0,31}$`).MatchString(real) {
+			return Config{}, ErrRuntime
+		}
+		found := false
+		for _, v := range append(append([]string{}, cfg.Policy.InternalInterfaces...), cfg.Policy.WANInterfaces...) {
+			found = found || v == logical
 		}
 		if !found {
 			return Config{}, ErrRuntime

@@ -109,7 +109,7 @@ func platformSupervise() error {
 		// No controller/runtime lock can be held here. Recovery only removes
 		// expired effects and never starts analysis or creates a new block.
 		if ExpireOnce() == nil && ctx.Err() == nil {
-			process, e := startWorker(ctx, self, []string{"--serve"}, []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin", "LC_ALL=C", "GOMEMLIMIT=96MiB", "ARTEX_SUPERVISED=1"})
+			process, e := startWorker(ctx, self, []string{"--serve"}, []string{"PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin", "LC_ALL=C", "GOMEMLIMIT=96MiB", "ARTEX_SUPERVISED=1", "NORMA_DISABLE_RIPGREP=1", "NORMA_RIPGREP_NO_INSTALL=1"})
 			if e == nil {
 				_ = supervisor.Watch(ctx, process, supervisor.Limits{Startup: 180 * time.Second, Stalled: 90 * time.Second, Poll: time.Second})
 			}

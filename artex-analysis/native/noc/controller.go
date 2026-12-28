@@ -3,6 +3,9 @@ package noc
 
 import (
 	"fmt"
+	analysis "github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis"
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/sensor"
+	"strings"
 	"time"
 )
 
@@ -121,6 +124,9 @@ func hasException(s State, b Block) bool {
 }
 
 func desired(s State, b Block, now time.Time) (bool, string) {
+	if b.Action == "quarantine_host" && b.BindingInvalidated {
+		return false, "expired"
+	}
 	if !now.Before(b.ExpiresAt) {
 		return false, "expired"
 	}
@@ -246,7 +252,7 @@ func (c *Controller) Observe(o Observation, now time.Time) error {
 	var previous Block
 	if i >= 0 {
 		previous = c.state.Blocks[i]
-		if o.Block.Revision <= previous.SourceRevision || o.ObservedAt.Before(previous.ObservedAt) || o.Block.EventID == previous.Policy.EventID {
+		if o.Block.Revision <= previous.SourceRevision || o.ObservedAt.Before(previous.ObservedAt) || o.Block.EventID == previous.Policy.EventID || canonicalProofID(o.Block.EvidenceID) == canonicalProofID(previous.Policy.EvidenceID) {
 			return ErrStaleObservation
 		}
 		if o.Block.Action == "quarantine_host" && (o.Generation < previous.Generation || (o.Generation == previous.Generation && (o.AssetID != previous.AssetID || o.BindingID != previous.BindingID))) {
@@ -271,6 +277,16 @@ func (c *Controller) Observe(o Observation, now time.Time) error {
 	}
 	_, status := desired(s, b, now)
 	return c.begin(s, i, status, "observe", "collector", "trusted_policy_observation", now)
+}
+
+// Local prevention and the analytical adapter may refer to the same PF facts.
+// Their decision-source prefix does not make a second piece of evidence and
+// cannot cancel an operator release or renew a lease.
+func canonicalProofID(id string) string {
+	if strings.HasPrefix(id, "local-pf-") && digestPattern.MatchString(strings.TrimPrefix(id, "local-pf-")) {
+		return strings.TrimPrefix(id, "local-")
+	}
+	return id
 }
 
 // Execute receives identity from a trusted local gateway, never from command
@@ -422,8 +438,28 @@ func (c *Controller) Tick(now time.Time) error {
 
 func (c *Controller) snapshot(now time.Time) Snapshot {
 	s := Snapshot{Mode: c.mode, Sequence: c.state.Sequence, GeneratedAt: now.UTC(), Healthy: c.healthy, Blocks: []SnapshotBlock{}, Exceptions: append([]Exception{}, c.state.Exceptions...), Audit: append([]Audit{}, c.state.Audit...), Notices: []string{"synthetic_lab_only", "trusted_local_collector", "authenticated_local_operator", "backend_confirmation_required"}}
+	if usage, ok := c.usage.Load().(analysis.UsageSnapshot); ok {
+		s.Usage = &usage
+	}
 	if c.mode == "defense" {
 		s.Notices[0] = "local_defense"
+		s.Notices = append(s.Notices, "same_segment_lateral_not_visible", "ipv6_detection_suspended", "lan_compromise_sensor_unavailable")
+		if sensor, ok := c.sensorState.Load().(SensorSnapshot); ok {
+			sensor = cloneSensorSnapshot(sensor)
+			s.Sensor = &sensor
+			if sensor.State == "sensor_ready" {
+				s.Notices = append(s.Notices, "passive_network_sensor_ready", "lan_network_suspicion_only")
+			} else {
+				s.Notices = append(s.Notices, "upload_sensor_unavailable")
+			}
+		} else {
+			s.Notices = append(s.Notices, "upload_sensor_unavailable")
+		}
+		if state, ok := c.analysisState.Load().(string); ok {
+			s.Notices = append(s.Notices, state)
+		} else {
+			s.Notices = append(s.Notices, "analysis_not_configured")
+		}
 		if c.collectorReady.Load() {
 			s.Notices = append(s.Notices, "collector_ready")
 		} else {
@@ -445,7 +481,13 @@ func (c *Controller) snapshot(now time.Time) Snapshot {
 				status = "pending"
 			}
 		}
-		s.Blocks = append(s.Blocks, SnapshotBlock{ID: b.ID, Revision: b.Revision, Action: b.Action, Alias: b.Alias, IP: b.IP, Interface: b.Interface, OriginInterface: b.OriginInterface, Risk: b.Risk, ObservedAt: b.ObservedAt, ExpiresAt: b.ExpiresAt, Status: status, Reason: b.Reason})
+		source := "trusted_sensor_policy"
+		if strings.HasPrefix(b.Policy.EvidenceID, "local-pf-") {
+			source = "local_deterministic_rule"
+		} else if strings.HasPrefix(b.Policy.EvidenceID, "pf-") {
+			source = "artex_validated_response"
+		}
+		s.Blocks = append(s.Blocks, SnapshotBlock{ID: b.ID, Revision: b.Revision, Action: b.Action, Alias: b.Alias, IP: b.IP, Interface: b.Interface, OriginInterface: b.OriginInterface, Risk: b.Risk, ObservedAt: b.ObservedAt, ExpiresAt: b.ExpiresAt, Status: status, Reason: b.Reason, EvidenceID: b.Policy.EvidenceID, AssetID: b.AssetID, BindingID: b.BindingID, Generation: b.Generation, DecisionSource: source})
 	}
 	return s
 }
@@ -467,3 +509,38 @@ func (c *Controller) SetCollectorReady(ready bool) {
 // Health reporting must not wait behind a slow kernel mutation. Overload means
 // partial evidence coverage, independently of confirmed block/release status.
 func (c *Controller) SetCollectorOverloaded(overloaded bool) { c.collectorOverloaded.Store(overloaded) }
+
+func (c *Controller) SetSensorState(s SensorSnapshot) {
+	if len(s.Flows) > 32 {
+		s.Flows = s.Flows[:32]
+	}
+	c.sensorState.Store(cloneSensorSnapshot(s))
+}
+func cloneSensorSnapshot(s SensorSnapshot) SensorSnapshot {
+	s.Flows = append([]sensor.FlowView{}, s.Flows...)
+	if s.LastMetadata != nil {
+		at := *s.LastMetadata
+		s.LastMetadata = &at
+	}
+	for i := range s.Flows {
+		f := &s.Flows[i].Flow
+		if f.SourcePort != nil {
+			port := *f.SourcePort
+			f.SourcePort = &port
+		}
+		if f.DestinationPort != nil {
+			port := *f.DestinationPort
+			f.DestinationPort = &port
+		}
+	}
+	return s
+}
+
+func (c *Controller) SetAnalysisState(state string) {
+	switch state {
+	case "analysis_not_configured", "analysis_configured_unverified", "analysis_unavailable", "analysis_response_validated", "analysis_local_limit_reached":
+		c.analysisState.Store(state)
+	}
+}
+
+func (c *Controller) SetUsage(usage analysis.UsageSnapshot) { c.usage.Store(usage) }

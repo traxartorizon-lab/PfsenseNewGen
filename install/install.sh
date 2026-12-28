@@ -135,3 +135,5 @@ download "$url/artexd-freebsd-amd64" "$work/artexd" "$bytes"
 download "$url/payload.tar" "$work/payload.tar" 33619968
 "$work/artexd" "--$action" --manifest "$work/manifest.json" \
     --signature "$work/manifest.sig" --payload "$work/payload.tar"
+/usr/local/bin/php /usr/local/pkg/artex_nginx.inc --configure-webgui
+/usr/local/bin/php /usr/local/pkg/artex_ai.inc --retire-owned-configuration

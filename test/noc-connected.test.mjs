@@ -238,6 +238,35 @@ function pageFixture(payload) {
   return { nodes, doc, calls, controller };
 }
 
+test('confirmed measures separate current source, destination and isolation actions', async () => {
+  const data = snapshot();
+  const base = data.blocks[0];
+  data.blocks.push({...base,id:'out',action:'block_destination'}, {...base,id:'lan',action:'quarantine_host'},
+    {...base,id:'old',status:'expired'}, {...base,id:'wait',status:'pending'});
+  const {nodes} = pageFixture(data);
+  await settle();
+  assert.equal(String(nodes.overviewBlocked.textContent), '3');
+  assert.equal(nodes.overviewMeasures.textContent, 'Origem (1) · Destino / envio (1) · Isolamento (1)');
+});
+
+test('filtered release keeps the selected IP when the filter changes', async () => {
+  const data = snapshot();
+  data.blocks.push({ ...data.blocks[0], id: 'block-2', ip: '203.0.113.222' });
+  const { nodes, calls } = pageFixture(data);
+  await settle();
+  nodes.blockIP.value = '113.222';
+  await nodes.blockIP.fire('input');
+  const button = nodes.blocksBody.children[0].children[5].children[0];
+  assert.equal(button.dataset.id, 'block-2');
+  await nodes.blocksBody.fire('click', button);
+  assert.equal(nodes.commandDialog.open, true);
+  nodes.blockIP.value = '';
+  await nodes.blockIP.fire('input');
+  assert.match(nodes.dialogScope.textContent, /203\.0\.113\.222/);
+  await nodes.cancelCommand.fire('click');
+  assert.equal(calls.some(c => c.options.method === 'POST'), false);
+});
+
 test('NOC filters keep global counts and issue no requests', async () => {
   const data = snapshot();
   data.blocks.push({ ...data.blocks[0], id: 'block-2', ip: '203.0.113.222', status: 'released' });

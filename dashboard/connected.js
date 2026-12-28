@@ -209,9 +209,13 @@ export function buildNOCOverview(snapshot) {
   const sources = [...blocks].filter(b => b.action === 'block_source').sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt));
   const seen = new Set();
   const origins = sources.filter(b => { if (seen.has(b.ip)) return false; seen.add(b.ip); return true; }).slice(0, 4);
-  return { origins, sourceCount: new Set(sources.map(b => b.ip)).size,
+  const active = blocks.filter(b => b.status === 'blocked');
+  const measures = Object.entries(ACTIONS).map(([action, label]) => ({
+    label, count: active.filter(b => b.action === action).length
+  })).filter(m => m.count);
+  return { origins, measures, sourceCount: new Set(sources.map(b => b.ip)).size,
     interfaces: [...new Set(sources.map(b => b.originInterface || b.interface))].slice(0, 4),
-    blocked: blocks.filter(b => b.status === 'blocked').length, released: blocks.filter(b => b.status === 'released').length,
+    blocked: active.length, released: blocks.filter(b => b.status === 'released').length,
     assets: new Set(flows.filter(f => f.assetId).map(f => f.assetId)).size,
     events: [...(snapshot?.audit ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 5) };
 }
@@ -282,6 +286,9 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('overviewSourceCount').textContent = snapshot ? `${view.sourceCount} ${view.sourceCount === 1 ? 'origem' : 'origens'}` : 'Aguardando';
       el('overviewInterfaces').textContent = view.interfaces.length ? view.interfaces.join(' · ') : snapshot ? 'Sem origem observada' : 'Aguardando interfaces';
       el('overviewBlocked').textContent = snapshot ? view.blocked : '—';
+      const breakdown = el('overviewMeasures');
+      breakdown.hidden = !view.measures.length;
+      breakdown.textContent = view.measures.map(m => `${m.label} (${m.count})`).join(' · ');
       el('overviewReleased').textContent = snapshot ? view.released : '—';
       el('overviewAssets').textContent = view.assets ? `${view.assets} ativos LAN com vínculo confirmado.` : 'Ativos LAN: sem telemetria confirmada.';
       el('overviewTimeline').replaceChildren(...view.events.map(event => {

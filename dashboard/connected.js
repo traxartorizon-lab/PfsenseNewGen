@@ -303,7 +303,12 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
       el('releasedCount').textContent = snapshot.blocks.filter(b => b.status === 'released').length;
       el('exceptionCount').textContent = snapshot.exceptions.length;
       el('sequenceLabel').textContent = `SEQUÊNCIA ${snapshot.sequence}`;
-      const rows = snapshot.blocks.map(block => {
+      const query = (el('blockIP').value || '').trim().toLowerCase();
+      const activeOnly = el('onlyBlocked').checked;
+      const visible = snapshot.blocks.filter(b => (!activeOnly || b.status === 'blocked') &&
+        b.ip.toLowerCase().includes(query));
+      el('visibleBlocks').textContent = `${visible.length} de ${snapshot.blocks.length}`;
+      const rows = visible.map(block => {
         const row = make('tr');
         cell(row, actionLabel(block.action), block.ip, 'mono'); cell(row, `Origem: ${block.originInterface || 'não informada'}`, `${block.interface === 'global' ? 'Global · todas as interfaces' : block.interface} · ${block.alias} · ${block.assetId||'ativo não identificado'} · ${block.bindingId||'sem vínculo'}`, 'mono');
         cell(row, block.risk); const time = cell(row, dateLabel(block.observedAt));
@@ -314,7 +319,8 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
         return row;
       });
       el('blocksBody').replaceChildren(...rows);
-      el('blocksEmpty').hidden = rows.length > 0; el('blocksEmpty').textContent = 'Nenhum bloqueio registrado no estado recebido.';
+      el('blocksEmpty').hidden = rows.length > 0;
+      el('blocksEmpty').textContent = snapshot.blocks.length ? 'Nenhum registro corresponde aos filtros.' : 'Nenhum bloqueio registrado no estado recebido.';
       const exceptions = snapshot.exceptions.map(exception => {
         const row = make('tr'); cell(row, actionLabel(exception.action), exception.ip, 'mono'); cell(row, exception.interface, undefined, 'mono');
         cell(row, exception.reason); cell(row, exception.operator, dateLabel(exception.createdAt));
@@ -354,6 +360,8 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
     if (button && !button.disabled) openCommand(button.dataset.id, button.dataset.kind);
   });
   function cancel() { if (controller.state.posting) return; target = null; el('commandDialog').close(); }
+  el('blockIP').addEventListener('input', render);
+  el('onlyBlocked').addEventListener('change', render);
   el('cancelCommand').addEventListener('click', cancel);
   el('commandDialog').addEventListener('cancel', event => { event.preventDefault(); cancel(); });
   el('releaseMode').addEventListener('change', () => { el('minutesField').hidden = el('releaseMode').value !== 'release_temporary'; });

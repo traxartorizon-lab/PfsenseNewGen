@@ -34,7 +34,12 @@
   <p class="operation-status" id="operationStatus" role="status" aria-live="polite">Nenhum comando enviado nesta sessão.</p>
       <section class="panel connected-panel" aria-labelledby="blocksTitle">
         <div class="panel-heading"><div><p class="eyebrow">CONTENÇÕES REGISTRADAS</p><h2 id="blocksTitle">Bloqueios e liberações</h2></div><span class="subtle-badge" id="sequenceLabel">SEQUÊNCIA —</span></div>
-        <p class="panel-description">O desbloqueio afeta o IP, o tipo e o escopo exibidos. Escopo global abrange todas as interfaces. A tabela mantém o histórico recebido.</p>
+        <p class="panel-description">O desbloqueio afeta o IP, o tipo e o escopo exibidos. Escopo global abrange todas as interfaces.</p>
+        <div class="panel-heading">
+          <label>Filtrar por IP <input type="search" id="blockIP" maxlength="64" autocomplete="off" placeholder="IP ou trecho"></label>
+          <label><input type="checkbox" id="onlyBlocked"> Somente bloqueios ativos</label>
+          <span id="visibleBlocks" class="subtle-badge"></span>
+        </div>
         <div class="table-scroll"><table><caption class="sr-only">Estado dos bloqueios no backend</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Origem / alcance</th><th scope="col">Risco</th><th scope="col">Observação / validade</th><th scope="col">Estado / motivo</th><th scope="col">Ação manual</th></tr></thead><tbody id="blocksBody"></tbody></table></div>
         <p class="empty-state" id="blocksEmpty">Aguardando estado do servidor.</p>
       </section>

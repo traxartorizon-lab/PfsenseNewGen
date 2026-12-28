@@ -238,6 +238,26 @@ function pageFixture(payload) {
   return { nodes, doc, calls, controller };
 }
 
+test('NOC filters keep global counts and issue no requests', async () => {
+  const data = snapshot();
+  data.blocks.push({ ...data.blocks[0], id: 'block-2', ip: '203.0.113.222', status: 'released' });
+  const { nodes, calls } = pageFixture(data);
+  await settle();
+  const count = calls.length;
+  nodes.blockIP.value = '113.222';
+  await nodes.blockIP.fire('input');
+  assert.equal(nodes.visibleBlocks.textContent, '1 de 2');
+  nodes.onlyBlocked.checked = true;
+  await nodes.onlyBlocked.fire('change');
+  assert.equal(nodes.blocksBody.children.length, 0);
+  assert.equal(nodes.blocksEmpty.hidden, false);
+  nodes.blockIP.value = '';
+  await nodes.blockIP.fire('input');
+  assert.equal(nodes.blocksBody.children.length, 1);
+  assert.equal(String(nodes.releasedCount.textContent), '1');
+  assert.equal(calls.length, count);
+});
+
 test('dialog cancellation sends no command; hostile server text stays text and unknown status never appears blocked', async () => {
   const attack = '<img src=x onerror=alert(1)>', data = snapshot({ blocks: [{ ...snapshot().blocks[0], reason: attack },
     { ...snapshot().blocks[0], id: 'block-2', ip: '203.0.113.10', status: 'future_status' }] });

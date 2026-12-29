@@ -238,6 +238,13 @@ function pageFixture(payload) {
   return { nodes, doc, calls, controller };
 }
 
+test('LAN alerts stay separate from confirmed firewall actions', async () => {
+  const {nodes} = pageFixture(snapshot({mode:'defense', blocks:[], lanWatch:{interfaces:1, alerts:[{ip:'192.0.2.11',interface:'lan',port:445,at}]}}));
+  await settle();
+  assert.match(nodes.lanAlerts.children[0].textContent,/192\.0\.2\.11 → TCP\/445/);
+  assert.equal(String(nodes.activeCount.textContent),'0');
+});
+
 test('confirmed measures separate current source, destination and isolation actions', async () => {
   const data = snapshot();
   const base = data.blocks[0];

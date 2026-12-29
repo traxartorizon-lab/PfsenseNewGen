@@ -92,6 +92,7 @@ func serve(cfg Config, progress *childProgress) error {
 		revision = max(revision, b.SourceRevision)
 	}
 	queue := behavior.NewQueue()
+	lan := behavior.NewLANWatch(cfg.InterfaceMap, cfg.Policy.InternalInterfaces, cfg.Policy.LANCIDRs, cfg.Policy.ProtectedIPs)
 	working := make(chan error, 1)
 	nativeSensor, processor := sensor.OpenNative(ctx, engine, cfg.Policy, cfg.InterfaceMap, cfg.SensorProfiles, uint64(time.Now().UnixMilli()))
 	defer nativeSensor.Close()
@@ -163,6 +164,9 @@ func serve(cfg Config, progress *childProgress) error {
 					continue
 				}
 				if _, known := cfg.WANMap[record.Interface]; !known {
+					if lan.Observe(record, at) != nil {
+						overloadUntil = time.Now().Add(30 * time.Second)
+					}
 					continue
 				}
 				sample, e := window.Add(record, at)
@@ -176,6 +180,9 @@ func serve(cfg Config, progress *childProgress) error {
 					continue
 				}
 				_ = queue.Offer(*sample, time.Now())
+			}
+			if report, ok := lan.Report(time.Now()); ok {
+				controller.SetLANReport(report)
 			}
 			controller.SetCollectorOverloaded(time.Now().Before(overloadUntil) || queue.Overloaded(time.Now()))
 		}

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/behavior"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/policy"
 	"github.com/traxartorizon-lab/PfsenseNewGen/artex-analysis/native/sensor"
 )
@@ -179,6 +180,7 @@ type SnapshotBlock struct {
 }
 
 type Snapshot struct {
+	LAN         *behavior.LANReport     `json:"lanWatch,omitempty"`
 	Sensor      *SensorSnapshot         `json:"sensor,omitempty"`
 	Mode        string                  `json:"mode"`
 	Sequence    uint64                  `json:"sequence"`
@@ -210,4 +212,7 @@ type Controller struct {
 	analysisState       atomic.Value
 	usage               atomic.Value
 	sensorState         atomic.Value
+	lanReport           atomic.Pointer[behavior.LANReport]
 }
+
+func (c *Controller) SetLANReport(r behavior.LANReport) { c.lanReport.Store(&r) }

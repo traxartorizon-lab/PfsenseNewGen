@@ -49,6 +49,11 @@
         <div class="table-scroll"><table><caption class="sr-only">Exceções permanentes registradas</caption><thead><tr><th scope="col">Tipo / IP</th><th scope="col">Interface</th><th scope="col">Motivo</th><th scope="col">Operador / criação</th><th scope="col">Ação manual</th></tr></thead><tbody id="exceptionsBody"></tbody></table></div>
         <p class="empty-state" id="exceptionsEmpty">Aguardando estado do servidor.</p>
       </section>
+      <section class="panel connected-panel" aria-labelledby="lanTitle">
+        <div class="panel-heading"><h2 id="lanTitle">Atividade suspeita na LAN</h2><span id="lanStatus" class="subtle-badge">Aguardando coleta</span></div>
+        <p class="panel-description">Tentativas TCP negadas pelo firewall para 8 destinos distintos em até 60 segundos na mesma porta de administração ou compartilhamento. O IP de origem pode ser falsificado. Confirme o dispositivo antes de isolá-lo.</p>
+        <div id="lanAlerts" class="panel-description" role="status"></div>
+      </section>
       <section class="panel connected-panel" aria-labelledby="sensorTitle">
         <div class="panel-heading"><div><p class="eyebrow">REDE OBSERVADA</p><h2 id="sensorTitle">Fluxos e vínculo do ativo</h2></div></div>
         <p class="admin-note" id="sensorStatus">Sensor de rede desabilitado ou ainda não validado.</p>

@@ -60,6 +60,7 @@ export function parseSnapshot(value) {
   if (!['synthetic_lab', 'defense'].includes(s.mode) || typeof s.healthy !== 'boolean' || !Number.isSafeInteger(s.sequence) || s.sequence < 0) fail('invalid_snapshot');
   return Object.freeze({ mode: s.mode, healthy: s.healthy, sequence: s.sequence, generatedAt: timestamp(s.generatedAt),
     notices: boundedNotices(s.notices ?? []),
+    lanWatch: s.lanWatch == null ? null : parseLAN(s.lanWatch),
     sensor: s.sensor ? (() => { const v=record(s.sensor);if(!Number.isSafeInteger(v.epoch)||v.epoch<0||!Array.isArray(v.flows)||v.flows.length>32)fail('invalid_snapshot');return Object.freeze({state:textField(v.state,128),epoch:v.epoch,lastMetadata:timestamp(v.lastMetadata,true),flows:v.flows.map(row=>{const r=record(row),f=record(r.flow);for(const c of [f.bytesToServer,f.bytesToClient,f.packetsToServer,f.packetsToClient])if(!Number.isSafeInteger(c)||c<0)fail('invalid_snapshot');return Object.freeze({interface:textField(r.interface,32),assetId:textField(r.assetId??'',128,true),bindingId:textField(r.bindingId??'',128,true),source:textField(f.sourceIp,64),destination:textField(f.destinationIp,64),protocol:textField(f.protocol,16),sent:f.bytesToServer,received:f.bytesToClient,at:timestamp(f.observedAt),nat:textField(r.natTranslation,64)});})}); })() : null,
     usage: s.usage ? (() => { const u=record(s.usage), reserved=record(u.reserved), limits=record(u.limits); for (const v of [reserved.requests,reserved.inputTokens,reserved.outputTokens,reserved.estimatedMicrosUSD,limits.dailyRequests,limits.dailyMicrosUSD]) if (!Number.isSafeInteger(v)||v<0) fail('invalid_snapshot');return Object.freeze({requests:reserved.requests,inputTokens:reserved.inputTokens,outputTokens:reserved.outputTokens,cost:reserved.estimatedMicrosUSD,dailyRequests:limits.dailyRequests,budget:limits.dailyMicrosUSD}); })() : null,
     blocks: boundedRows(s.blocks, 128, b => {
@@ -193,6 +194,15 @@ export function createConnectedController({ fetchFn = globalThis.fetch.bind(glob
 }
 
 function dateLabel(value) { return value ? new Date(value).toLocaleString('pt-BR', { hour12: false }) : 'Sem prazo informado'; }
+function parseLAN(value) {
+  const {interfaces, alerts} = record(value);
+  if (!Number.isInteger(interfaces) || interfaces < 0 || interfaces > 64 || !Array.isArray(alerts) || alerts.length > 16) fail('invalid_snapshot');
+  return {interfaces, alerts: alerts.map(item => {
+    const a = record(item);
+    if (![22,445,3389,5985,5986].includes(a.port)) fail('invalid_snapshot');
+    return {ip: textField(a.ip, 15), link: textField(a.interface, 32), port: a.port, at: timestamp(a.at)};
+  })};
+}
 function actionLabel(value) { return Object.hasOwn(ACTIONS, value) ? ACTIONS[value] : 'Tipo desconhecido'; }
 function auditLabel(value) { const labels = {observe:'Nova detecção',expire:'Expiração do bloqueio',reconcile:'Sincronização das regras'}; return Object.hasOwn(COMMANDS,value) ? COMMANDS[value] : Object.hasOwn(labels,value) ? labels[value] : value; }
 function resultLabel(value) { return value === 'applied' ? 'Aplicado' : value === 'failed' ? 'Falha' : value; }
@@ -275,6 +285,17 @@ export function startConnectedPage(doc = globalThis.document, env = globalThis) 
   }
   function render() {
     const snapshot = controller.state.snapshot;
+    if (el('lanStatus')) {
+      const lan = snapshot?.lanWatch;
+      el('lanStatus').textContent = !lan?.interfaces ? 'Coleta LAN indisponível' :
+        controller.stale() ? 'Última leitura recebida' : 'Registros do PF · IPv4';
+      const list = el('lanAlerts');
+      if (list.dataset.last !== JSON.stringify(lan ?? null)) {
+        list.dataset.last = JSON.stringify(lan ?? null);
+        list.replaceChildren(...(lan?.alerts ?? []).map(a => make('p', `${dateLabel(a.at)} · ${a.link} · ${a.ip} → TCP/${a.port} · Investigar origem`)));
+        if (!lan?.alerts.length) list.textContent = lan?.interfaces ? 'Nenhum alerta nos últimos 15 minutos de coleta. Somente conexões negadas e registradas são visíveis.' : 'Sem dados recentes da LAN.';
+      }
+    }
     if (el('overviewSources')) {
       const view = buildNOCOverview(snapshot);
       el('overviewSources').replaceChildren(...view.origins.map(origin => {

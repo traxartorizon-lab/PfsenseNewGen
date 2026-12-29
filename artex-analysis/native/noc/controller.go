@@ -443,6 +443,9 @@ func (c *Controller) snapshot(now time.Time) Snapshot {
 	}
 	if c.mode == "defense" {
 		s.Notices[0] = "local_defense"
+		if c.collectorReady.Load() {
+			s.LAN = c.lanReport.Load()
+		}
 		s.Notices = append(s.Notices, "same_segment_lateral_not_visible", "ipv6_detection_suspended", "lan_compromise_sensor_unavailable")
 		if sensor, ok := c.sensorState.Load().(SensorSnapshot); ok {
 			sensor = cloneSensorSnapshot(sensor)

@@ -19,6 +19,7 @@ type Record struct {
 	Source, Destination         netip.Addr
 	SourcePort, DestinationPort uint16
 	Protocol                    string
+	InitialSYN                  bool
 }
 
 // ParseCSV accepts only denied, inbound, unfragmented TCP SYN or UDP metadata
@@ -67,7 +68,9 @@ func ParseCSV(data string) (Record, error) {
 			return r, ErrRecord
 		}
 		switch f[start+6] {
-		case "S", "SEW", "SWE", "F", "FP", "FPU", "", "none":
+		case "S", "SEW", "SWE":
+			r.InitialSYN = true
+		case "F", "FP", "FPU", "", "none":
 		case "A":
 			if f[start+5] != "0" {
 				return r, ErrRecord
